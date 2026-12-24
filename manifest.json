@@ -1,0 +1,21 @@
+{
+  "name": "MediaLocal PWA",
+  "short_name": "MediaLocal",
+  "start_url": "/index.html",
+  "display": "standalone",
+  "background_color": "#1a1a1a",
+  "theme_color": "#2b2b2b",
+  "orientation": "any",
+  "icons": [
+    {
+      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' fill='%232b2b2b'/%3E%3Ctext x='50' y='65' font-family='sans-serif' font-size='60' fill='%23eee' text-anchor='middle'%3EML%3C/text%3E%3C/svg%3E",
+      "sizes": "192x192",
+      "type": "image/svg+xml"
+    },
+    {
+      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' fill='%232b2b2b'/%3E%3Ctext x='50' y='65' font-family='sans-serif' font-size='70' fill='%23eee' text-anchor='middle'%3EML%3C/text%3E%3C/svg%3E",
+      "sizes": "512x512",
+      "type": "image/svg+xml"
+    }
+  ]
+}
