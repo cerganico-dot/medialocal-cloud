@@ -48,6 +48,8 @@ const tpl = $('#item-tpl');
 
 let favorites = new Set(loadFavorites());
 let currentItem = null;
+let hls = null;
+let fallbackUsed = false;
 
 function loadFavorites() {
   try {
@@ -153,6 +155,9 @@ function toggleFavorite(id) {
 
 function openPlayer(item) {
   currentItem = item;
+  fallbackUsed = false;
+  if(hls){hls.destroy();hls=null;}
+  video.pause();
   titleEl.textContent = item.title;
   descEl.textContent = item.desc;
   dlBtn.href = item.src;
@@ -166,8 +171,8 @@ function openPlayer(item) {
   hlsNotice.hidden = item.type !== 'hls' || canHLS;
 
   if (item.type === 'hls' && !canHLS) {
-    video.poster = item.poster || '';
-    video.style.display = 'none';
+    video.style.display = '';
+    if(window.Hls && Hls.isSupported()){ hlsNotice.hidden=true; hls=new Hls(); hls.attachMedia(video); hls.loadSource(item.src); hls.on(Hls.Events.ERROR, (_,d)=>{if(d.fatal) headerStatus.textContent='HLS: '+d.details;}); } else { hlsNotice.hidden=false; }
   } else {
     video.style.display = '';
     video.src = item.src;
@@ -181,6 +186,8 @@ function openPlayer(item) {
 }
 
 function closePlayer() {
+  if(hls){hls.destroy();hls=null;}
+  currentItem=null;
   video.pause();
   video.removeAttribute('src');
   video.load();
@@ -262,7 +269,9 @@ $('#tab-favorites').addEventListener('click', () => {
 video.addEventListener('error', () => {
   const err = video.error;
   console.error('Video error', err);
-  alert('Unable to play this media. Check source format and browser support.');
+  if (!currentItem) return;
+  if(currentItem.id === 'sample-mp4' && !fallbackUsed){ fallbackUsed=true; video.src='https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4'; video.load(); descEl.textContent='Fuente alternativa MP4 de prueba'; return; }
+  descEl.textContent='Error de reproducción: '+(err?.code ?? '?')+' '+(err?.message || '')+' | '+video.currentSrc;
 });
 
 renderLibrary();
