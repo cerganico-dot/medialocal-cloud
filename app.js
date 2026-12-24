@@ -23,12 +23,15 @@ const MEDIA = [
 
 const FAV_KEY = 'medialocal_favorites';
 
+const endpoint = () => new URL($('#endpoint').value.trim());
+
 const $ = (sel) => document.querySelector(sel);
 const $$ = (sel) => Array.from(document.querySelectorAll(sel));
 
 const headerStatus = $('#status');
 const searchInput = $('#search');
 const clearBtn = $('#clear-search');
+const searchBtn = $('#search-btn');
 const grid = $('#grid');
 const empty = $('#empty');
 const libraryCount = $('#library-count');
@@ -115,6 +118,7 @@ function render(items, container = grid) {
 
     card.addEventListener('click', (e) => {
       if (e.target.closest('.fav-mark')) return;
+      if (item.source) { window.open(item.source, '_blank', 'noopener,noreferrer'); return; }
       openPlayer(item);
     });
 
@@ -191,6 +195,43 @@ clearBtn.addEventListener('click', () => {
   searchInput.focus();
   renderLibrary();
 });
+searchBtn.addEventListener('click', searchVideos);
+searchInput.addEventListener('keydown', e => { if(e.key === 'Enter') searchVideos(); });
+
+function searchVideos() {
+  const q = searchInput.value.trim();
+  if (!q) return renderLibrary();
+  let base; try { base = endpoint(); if (base.protocol !== 'https:') throw Error(); } catch { headerStatus.textContent = 'Ingresá una instancia HTTPS válida'; return; }
+  const url = new URL('/api/v1/search', base); url.search = new URLSearchParams({q,type:'video'}); headerStatus.textContent = 'Buscando…';
+  fetch(url, {signal: AbortSignal.timeout(15000)})
+    .then((res) => {
+      if (!res.ok) throw new Error('Search failed');
+      return res.json();
+    })
+    .then((data) => {
+      const list = Array.isArray(data) ? data : (data.videos || []);
+      const items = list.map((v) => ({
+        id: v.id || v.videoId || '',
+        title: v.title || '',
+        author: v.author || '',
+        src: '',
+        source: 'https://www.youtube.com/watch?v=' + encodeURIComponent(v.videoId),
+        poster: v.videoThumbnails?.[0]?.url || v.thumbnailUrl || '',
+        type: v.liveNow ? 'live' : 'source',
+        duration: v.author || '',
+        liveNow: !!v.liveNow
+      }));
+      render(items, grid);
+      headerStatus.textContent = `${items.length} resultados`;
+      libraryCount.textContent = `${items.length} resultados`;
+      empty.hidden = items.length > 0;
+    })
+    .catch((err) => {
+      console.error(err);
+      headerStatus.textContent = 'Error de búsqueda: ' + err.message;
+      renderLibrary();
+    });
+}
 
 backBtn.addEventListener('click', closePlayer);
 
