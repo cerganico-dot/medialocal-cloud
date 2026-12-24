@@ -1,0 +1,25 @@
+name: Backend search test
+on:
+  push:
+    paths: ['backend/**','.github/workflows/backend-test.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r backend/requirements.txt
+      - run: |
+          cd backend
+          python -m py_compile main.py
+          uvicorn main:app --port 8000 &
+          sleep 4
+          curl -fsS http://localhost:8000/health
+          curl --max-time 60 -fsS 'http://localhost:8000/api/v1/search?q=pulp%20argentina' > results.json
+          python -c 'import json; d=json.load(open("results.json")); assert d and d[0]["videoId"]; print(len(d),"results")'
