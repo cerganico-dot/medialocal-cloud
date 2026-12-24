@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>MediaLocal PWA</title>
+  <link rel="stylesheet" href="styles.css">
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#2b2b2b">
+</head>
+<body>
+  <header class="app-header">
+    <div class="brand">MediaLocal</div>
+    <div class="search-wrap">
+      <input type="search" id="search" placeholder="Search media..." autocomplete="off">
+      <button id="clear-search" class="icon-btn" aria-label="Clear">×</button>
+    </div>
+    <div class="status" id="status">Online</div>
+  </header>
+
+  <nav class="tabs" role="tablist" aria-label="Views">
+    <button role="tab" id="tab-library" aria-selected="true">Library</button>
+    <button role="tab" id="tab-favorites">Favorites</button>
+  </nav>
+
+  <main>
+    <section id="library-view" aria-label="Library">
+      <div class="toolbar">
+        <span class="count" id="library-count">0 items</span>
+      </div>
+      <div class="grid" id="grid"></div>
+      <p id="empty" class="empty">No matching media.</p>
+    </section>
+
+    <section id="player-view" class="hidden" aria-label="Player">
+      <button id="back" class="back">← Library</button>
+      <div class="player-wrap">
+        <video id="video" controls playsinline preload="metadata" poster=""></video>
+        <div id="hls-notice" class="notice">HLS playback requires native HLS support (Safari/iOS or compatible browser).</div>
+      </div>
+      <div class="meta">
+        <h1 id="title">Title</h1>
+        <p id="desc"></p>
+        <div class="actions">
+          <button id="fav-btn" class="fav-btn">☆ Favorite</button>
+          <button id="dl-btn" class="dl-btn">Download</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <template id="item-tpl">
+    <article class="card" data-id="" data-src="" data-type="" data-poster="">
+      <div class="thumb-wrap">
+        <img class="thumb" src="" alt="" loading="lazy">
+        <div class="type-badge"></div>
+      </div>
+      <div class="card-body">
+        <h3 class="card-title"></h3>
+        <p class="card-meta"></p>
+      </div>
+    </article>
+  </template>
+
+  <script src="app.js"></script>
+</body>
+</html>
