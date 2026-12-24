@@ -1,0 +1,234 @@
+'use strict';
+
+const MEDIA = [
+  {
+    id: 'sample-mp4',
+    title: 'Sample MP4 Video',
+    desc: 'Authorized direct MP4 source for local playback testing.',
+    src: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4',
+    type: 'mp4',
+    poster: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/images/BigBuckBunny.jpg',
+    duration: '59:58'
+  },
+  {
+    id: 'sample-hls',
+    title: 'Sample HLS Stream',
+    desc: 'Authorized direct HLS (M3U8) source. Native HLS support required.',
+    src: 'https://bitdash-a.akamaihd.net/content/sintel/sintel.m3u8',
+    type: 'hls',
+    poster: 'https://upload.wikimedia.org/wikipedia/commons/thumb/a/a4/Sintel_poster.png/320px-Sintel_poster.png',
+    duration: '14:49'
+  }
+];
+
+const FAV_KEY = 'medialocal_favorites';
+
+const $ = (sel) => document.querySelector(sel);
+const $$ = (sel) => Array.from(document.querySelectorAll(sel));
+
+const headerStatus = $('#status');
+const searchInput = $('#search');
+const clearBtn = $('#clear-search');
+const grid = $('#grid');
+const empty = $('#empty');
+const libraryCount = $('#library-count');
+const libraryView = $('#library-view');
+const playerView = $('#player-view');
+const backBtn = $('#back');
+const video = $('#video');
+const hlsNotice = $('#hls-notice');
+const titleEl = $('#title');
+const descEl = $('#desc');
+const favBtn = $('#fav-btn');
+const dlBtn = $('#dl-btn');
+const tpl = $('#item-tpl');
+
+let favorites = new Set(loadFavorites());
+let currentItem = null;
+
+function loadFavorites() {
+  try {
+    const raw = localStorage.getItem(FAV_KEY);
+    return raw ? JSON.parse(raw) : [];
+  } catch (e) {
+    return [];
+  }
+}
+
+function saveFavorites() {
+  try {
+    localStorage.setItem(FAV_KEY, JSON.stringify([...favorites]));
+  } catch (e) {
+    // storage unavailable; favorites are session-only
+  }
+}
+
+function isOnline() {
+  return navigator.onLine !== false;
+}
+
+function updateStatus() {
+  headerStatus.textContent = isOnline() ? 'Online' : 'Offline (cached)';
+}
+
+window.addEventListener('online', updateStatus);
+window.addEventListener('offline', updateStatus);
+updateStatus();
+
+function escapeHtml(text) {
+  const d = document.createElement('div');
+  d.textContent = text;
+  return d.innerHTML;
+}
+
+function render(items, container = grid) {
+  container.innerHTML = '';
+  if (items.length === 0) {
+    empty.hidden = false;
+    return;
+  }
+  empty.hidden = true;
+  const frag = document.createDocumentFragment();
+  items.forEach((item) => {
+    const clone = tpl.content.cloneNode(true);
+    const card = clone.querySelector('.card');
+    card.dataset.id = item.id;
+    card.dataset.src = item.src;
+    card.dataset.type = item.type;
+    card.dataset.poster = item.poster || '';
+
+    const thumb = clone.querySelector('.thumb');
+    thumb.src = item.poster || '';
+    thumb.alt = item.title;
+
+    const badge = clone.querySelector('.type-badge');
+    badge.textContent = item.type.toUpperCase();
+
+    clone.querySelector('.card-title').textContent = item.title;
+    clone.querySelector('.card-meta').textContent = item.duration;
+
+    const favMark = document.createElement('span');
+    favMark.className = 'fav-mark';
+    favMark.textContent = favorites.has(item.id) ? '★' : '☆';
+    favMark.setAttribute('aria-label', favorites.has(item.id) ? 'Favorited' : 'Favorite');
+    card.querySelector('.card-body').appendChild(favMark);
+
+    card.addEventListener('click', (e) => {
+      if (e.target.closest('.fav-mark')) return;
+      openPlayer(item);
+    });
+
+    favMark.addEventListener('click', (e) => {
+      e.stopPropagation();
+      toggleFavorite(item.id);
+      render(filteredItems());
+    });
+
+    frag.appendChild(card);
+  });
+  container.appendChild(frag);
+}
+
+function filteredItems() {
+  const q = searchInput.value.trim().toLowerCase();
+  return MEDIA.filter((m) => m.title.toLowerCase().includes(q) || m.desc.toLowerCase().includes(q));
+}
+
+function renderLibrary() {
+  const items = filteredItems();
+  render(items, grid);
+  libraryCount.textContent = `${items.length} item${items.length !== 1 ? 's' : ''}`;
+}
+
+function toggleFavorite(id) {
+  if (favorites.has(id)) favorites.delete(id);
+  else favorites.add(id);
+  saveFavorites();
+  renderLibrary();
+}
+
+function openPlayer(item) {
+  currentItem = item;
+  titleEl.textContent = item.title;
+  descEl.textContent = item.desc;
+  dlBtn.href = item.src;
+  dlBtn.download = '';
+
+  video.removeAttribute('src');
+  video.load();
+  video.poster = item.poster || '';
+
+  const canHLS = typeof video.canPlayType === 'function' && video.canPlayType('application/vnd.apple.mpegurl') !== '';
+  hlsNotice.hidden = item.type !== 'hls' || canHLS;
+
+  if (item.type === 'hls' && !canHLS) {
+    video.poster = item.poster || '';
+    video.style.display = 'none';
+  } else {
+    video.style.display = '';
+    video.src = item.src;
+    video.load();
+  }
+
+  favBtn.textContent = favorites.has(item.id) ? '★ Favorited' : '☆ Favorite';
+  libraryView.classList.add('hidden');
+  playerView.classList.remove('hidden');
+  backBtn.focus();
+}
+
+function closePlayer() {
+  video.pause();
+  video.removeAttribute('src');
+  video.load();
+  playerView.classList.add('hidden');
+  libraryView.classList.remove('hidden');
+  grid.focus();
+}
+
+searchInput.addEventListener('input', renderLibrary);
+clearBtn.addEventListener('click', () => {
+  searchInput.value = '';
+  searchInput.focus();
+  renderLibrary();
+});
+
+backBtn.addEventListener('click', closePlayer);
+
+favBtn.addEventListener('click', () => {
+  if (!currentItem) return;
+  toggleFavorite(currentItem.id);
+  favBtn.textContent = favorites.has(currentItem.id) ? '★ Favorited' : '☆ Favorite';
+});
+
+$('#tab-library').addEventListener('click', () => {
+  $('#tab-library').setAttribute('aria-selected', 'true');
+  $('#tab-favorites').setAttribute('aria-selected', 'false');
+  libraryView.classList.remove('hidden');
+  playerView.classList.add('hidden');
+});
+
+$('#tab-favorites').addEventListener('click', () => {
+  $('#tab-library').setAttribute('aria-selected', 'false');
+  $('#tab-favorites').setAttribute('aria-selected', 'true');
+  const favs = MEDIA.filter((m) => favorites.has(m.id));
+  render(favs, grid);
+  libraryCount.textContent = `${favs.length} favorite${favs.length !== 1 ? 's' : ''}`;
+  empty.hidden = favs.length > 0;
+  libraryView.classList.remove('hidden');
+  playerView.classList.add('hidden');
+});
+
+video.addEventListener('error', () => {
+  const err = video.error;
+  console.error('Video error', err);
+  alert('Unable to play this media. Check source format and browser support.');
+});
+
+renderLibrary();
+
+// Service worker registration
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js').catch((e) => {
+    console.warn('SW registration failed', e);
+  });
+}
