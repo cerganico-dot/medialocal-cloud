@@ -1,5 +1,6 @@
 """Browser acceptance test. Uses only a synthetic silent video and mocked search metadata."""
 import json
+import re
 import threading
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
@@ -8,7 +9,28 @@ from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parents[1]
 DEMO = ROOT / 'demo' / 'medialocal-test.mp4'
-httpd = ThreadingHTTPServer(('127.0.0.1', 0), partial(SimpleHTTPRequestHandler, directory=str(ROOT)))
+class RangeHandler(SimpleHTTPRequestHandler):
+    """Emulate Pages' byte-range support for random access to the tiny test file."""
+    def do_GET(self):
+        if self.path.split('?', 1)[0] != '/demo/medialocal-test.mp4':
+            return super().do_GET()
+        data = DEMO.read_bytes()
+        match = re.fullmatch(r'bytes=(\d+)-(\d*)', self.headers.get('Range', ''))
+        start, end = (int(match[1]), int(match[2]) if match[2] else len(data)-1) if match else (0, len(data)-1)
+        end = min(end, len(data)-1)
+        if start > end:
+            self.send_response(416)
+            self.send_header('Content-Range', f'bytes */{len(data)}')
+            self.end_headers()
+            return
+        self.send_response(206 if match else 200)
+        self.send_header('Content-Type', 'video/mp4')
+        self.send_header('Accept-Ranges', 'bytes')
+        self.send_header('Content-Length', str(end-start+1))
+        if match: self.send_header('Content-Range', f'bytes {start}-{end}/{len(data)}')
+        self.end_headers()
+        self.wfile.write(data[start:end+1])
+httpd = ThreadingHTTPServer(('127.0.0.1', 0), partial(RangeHandler, directory=str(ROOT)))
 threading.Thread(target=httpd.serve_forever, daemon=True).start()
 url = f'http://127.0.0.1:{httpd.server_port}/'
 checks = []
@@ -41,7 +63,13 @@ try:
             if request.url.startswith('https://medialocal-search.onrender.com/api/v1/search'):
                 return route.fulfill(json=[{'videoId':'ML123456789', 'title':'Resultado simulado', 'author':'Canal de prueba'}], headers={'Access-Control-Allow-Origin':'*'})
             if request.url == 'https://media.example.invalid/demo.mp4':
-                return route.fulfill(path=str(DEMO), content_type='video/mp4', headers={'Access-Control-Allow-Origin':'*'})
+                data = DEMO.read_bytes()
+                match = re.fullmatch(r'bytes=(\d+)-(\d*)', request.headers.get('range',''))
+                start, end = (int(match[1]), int(match[2]) if match[2] else len(data)-1) if match else (0,len(data)-1)
+                end = min(end,len(data)-1)
+                headers = {'Access-Control-Allow-Origin':'*','Accept-Ranges':'bytes','Content-Length':str(end-start+1)}
+                if match: headers['Content-Range'] = f'bytes {start}-{end}/{len(data)}'
+                return route.fulfill(body=data[start:end+1], status=206 if match else 200, content_type='video/mp4', headers=headers)
             if request.url == 'https://media.example.invalid/broken.mp4':
                 return route.abort()
             if request.url.startswith('https://www.youtube.com/watch?v=ML123456789'):
@@ -59,7 +87,7 @@ try:
         page.locator('#play-toggle').click()
         assert page.locator('#video').evaluate("(v)=>v.paused")
         page.locator('#video').evaluate("(v)=>v.currentTime=3")
-        page.wait_for_function("Math.abs(document.querySelector('#video').currentTime-3)<0.1 && !document.querySelector('#video').seeking")
+        page.wait_for_function("Math.abs(document.querySelector('#video').currentTime-3)<0.1 && !document.querySelector('#video').seeking", timeout=10000)
         record('hosted MP4 decoded, plays, pauses and seeks', frame)
         page.locator('#fav-btn').click()
         page.locator('#back').click()
