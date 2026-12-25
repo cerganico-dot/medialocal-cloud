@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#2b2b2b">
   <title>MediaLocal PWA</title>
-  <link rel="stylesheet" href="styles.css?v=7">
+  <link rel="stylesheet" href="styles.css?v=8">
   <link rel="manifest" href="manifest.json">
 </head>
 <body>
@@ -26,7 +26,7 @@
     <section id="library-view" aria-label="Biblioteca">
       <div class="toolbar">
         <input id="endpoint" type="hidden" value="https://medialocal-search.onrender.com">
-        <small>La búsqueda de YouTube abre los resultados en la fuente original. El reproductor propio admite archivos propios o fuentes directas autorizadas.</small>
+        <small>La búsqueda de YouTube permite abrir el reproductor oficial dentro de MediaLocal. Puede mostrar anuncios. El reproductor propio admite archivos o fuentes directas autorizadas.</small>
         <span class="count" id="library-count">0</span>
       </div>
       <section class="source-panel" aria-label="Reproducción propia">
@@ -64,6 +64,21 @@
         </div>
       </div>
     </section>
+    <section id="youtube-view" class="hidden" aria-label="Reproductor integrado de YouTube">
+      <button id="youtube-back" class="back" type="button">← Biblioteca</button>
+      <div class="meta">
+        <h1 id="youtube-title"></h1>
+        <p id="youtube-description"></p>
+        <p id="youtube-status" role="status" aria-live="polite"></p>
+        <label class="attest"><input id="youtube-rights" type="checkbox"> Confirmo que puedo reproducir este video y que no incluye música protegida.</label>
+        <div class="actions">
+          <button id="youtube-load" class="source-button" type="button" disabled>Mostrar reproductor</button>
+          <a id="youtube-source" class="dl-btn" target="_blank" rel="noopener noreferrer">Abrir en YouTube ↗</a>
+        </div>
+      </div>
+      <div id="youtube-frame" class="youtube-frame" hidden></div>
+      <p class="source-note">Modo de privacidad mejorada: YouTube se conecta al seleccionar Mostrar reproductor y conserva sus controles, anuncios y restricciones de inserción. Esta página no descarga el video ni modifica el reproductor.</p>
+    </section>
   </main>
   <template id="item-tpl">
     <article class="card">
@@ -74,6 +89,6 @@
       <button class="fav-mark" type="button" hidden>☆</button>
     </article>
   </template>
-  <script src="app.js?v=7" defer></script>
+  <script src="app.js?v=8" defer></script>
 </body>
 </html>

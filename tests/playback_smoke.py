@@ -56,12 +56,13 @@ try:
         context = browser.new_context(viewport={'width':390, 'height':844}, service_workers='block')
         page = context.new_page()
         unexpected = []
+        embed_requests = []
         def route_all(route):
             request = route.request
             if request.url.startswith(url):
                 return route.continue_()
             if request.url.startswith('https://medialocal-search.onrender.com/api/v1/search'):
-                return route.fulfill(json=[{'videoId':'ML123456789', 'title':'Resultado simulado', 'author':'Canal de prueba'}], headers={'Access-Control-Allow-Origin':'*'})
+                return route.fulfill(json=[{'videoId':'ML123456789', 'title':'Resultado simulado', 'author':'Canal de prueba'}, {'videoId':'../bad?url=x', 'title':'Inválido'}, {'videoId':'https://example.invalid', 'title':'Inválido'}], headers={'Access-Control-Allow-Origin':'*'})
             if request.url == 'https://media.example.invalid/demo.mp4':
                 data = DEMO.read_bytes()
                 match = re.fullmatch(r'bytes=(\d+)-(\d*)', request.headers.get('range',''))
@@ -72,6 +73,9 @@ try:
                 return route.fulfill(body=data[start:end+1], status=206 if match else 200, content_type='video/mp4', headers=headers)
             if request.url == 'https://media.example.invalid/broken.mp4':
                 return route.abort()
+            if request.url.startswith('https://www.youtube-nocookie.com/embed/ML123456789?'):
+                embed_requests.append(request.url)
+                return route.fulfill(body='<html><body>Fixture local de reproductor; no contenido externo</body></html>', content_type='text/html')
             if request.url.startswith('https://www.youtube.com/watch?v=ML123456789'):
                 return route.fulfill(body='Fuente simulada', content_type='text/plain')
             unexpected.append(request.url)
@@ -123,15 +127,50 @@ try:
         record('diagnostic error and retry shown')
         page.locator('#search').fill('prueba')
         page.locator('#search-btn').click()
-        button = page.get_by_role('button', name='Abrir en YouTube: Resultado simulado')
+        button = page.get_by_role('button', name='Ver aquí: Resultado simulado')
         button.wait_for()
+        assert page.locator('.card').count() == 1 and not embed_requests
+        button.click()
+        assert page.locator('#youtube-view').is_visible()
+        assert page.locator('#youtube-load').is_disabled()
+        assert page.locator('#youtube-frame iframe').count() == 0 and not embed_requests
+        assert 'anuncios' in page.locator('#youtube-status').inner_text()
+        assert page.locator('#player-view').is_hidden()
+        record('search IDs validated, embed not contacted until explicit consent')
+        page.locator('#youtube-rights').check()
+        page.locator('#youtube-load').click()
+        iframe=page.locator('#youtube-frame iframe')
+        iframe.wait_for(state='visible')
+        page.frame_locator('#youtube-frame iframe').get_by_text('Fixture local de reproductor; no contenido externo').wait_for()
+        assert len(embed_requests)==1
+        assert iframe.get_attribute('src') == 'https://www.youtube-nocookie.com/embed/ML123456789?playsinline=1&controls=1&autoplay=0&enablejsapi=0'
+        assert iframe.get_attribute('referrerpolicy')=='strict-origin-when-cross-origin'
+        assert iframe.get_attribute('title')=='Reproductor de YouTube: Resultado simulado'
+        box = iframe.bounding_box()
+        assert box and box['width'] >= 200 and box['height'] >= 200 and page.evaluate("document.documentElement.scrollWidth <= innerWidth"), box
+        page.set_viewport_size({'width':320,'height':700})
+        box = iframe.bounding_box()
+        assert box and box['width'] >= 200 and box['height'] >= 200 and page.evaluate("document.documentElement.scrollWidth <= innerWidth"), box
+        record('privacy-enhanced origin, non-autoplay and responsive iframe navigation (mocked)', {'width':box['width'],'height':box['height']})
         with page.expect_popup() as popup_info:
-            button.click()
+            page.locator('#youtube-source').click()
         popup = popup_info.value
         popup.wait_for_url('https://www.youtube.com/watch?v=ML123456789')
         popup.close()
-        assert page.locator('#player-view').is_hidden()
-        record('search results open source link only')
+        page.locator('#youtube-rights').uncheck()
+        assert page.locator('#youtube-frame iframe').count() == 0
+        page.locator('#youtube-rights').check()
+        page.locator('#youtube-load').click()
+        page.frame_locator('#youtube-frame iframe').get_by_text('Fixture local de reproductor; no contenido externo').wait_for()
+        page.locator('#youtube-back').click()
+        assert page.locator('#youtube-frame iframe').count() == 0 and page.locator('#youtube-view').is_hidden()
+        assert button.is_visible()
+        page.locator('#clear-search').click()
+        page.get_by_role('button', name='Reproducir: Prueba de reproducción sin audio').click()
+        frame=play(page)
+        assert frame['width']==160 and frame['height']==90
+        page.locator('#back').click()
+        record('source fallback, iframe cleared on withdrawal/back, own player still works')
         assert not unexpected, unexpected
         browser.close()
     print(json.dumps({'checks':checks, 'passed': all(x['result']=='pass' for x in checks)}, ensure_ascii=False))

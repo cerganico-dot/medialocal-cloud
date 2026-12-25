@@ -190,3 +190,10 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   .toolbar { font-size: .82rem; }
   .source-panel { padding: 12px; }
 }
+
+/* v8: optional official privacy-enhanced YouTube iframe; never overlay controls/ads */
+.youtube-frame { width:100%; margin:12px 0; background:#000; border:1px solid #454545; border-radius:8px; overflow:hidden; }
+.youtube-frame iframe { display:block; width:100%; aspect-ratio:16/9; min-height:200px; border:0; }
+#youtube-view .meta { border:1px solid #454545; border-radius:8px; }
+#youtube-load { margin:0; }
+#youtube-source { display:inline-flex; align-items:center; }

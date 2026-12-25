@@ -8,7 +8,7 @@ Biblioteca PWA en [GitHub Pages](https://cerganico-dot.github.io/medialocal-clou
 - Archivos de video propios: se reproducen mediante URL Blob en el navegador, sin subirlos a un servidor.
 - Fuente directa HTTPS MP4/M4V/MOV, WebM o HLS autorizada: se abre el archivo, no una página de video. HLS usa soporte nativo o carga HLS.js cuando se necesita.
 - Reproducir/pausar, controles nativos (buscar dentro del video, volumen, pantalla completa cuando el navegador lo admite), volver a biblioteca, reintentar y mensajes de error.
-- Los resultados de YouTube siguen abriendo la fuente original; no hay extracción, resolución de enlaces de video de YouTube ni eliminación de anuncios.
+- El reproductor propio no extrae enlaces de YouTube ni elimina anuncios.
 
 El patrón sintético se generó con FFmpeg:
 ```sh
@@ -26,3 +26,9 @@ ffmpeg -v error -f lavfi -i 'testsrc2=size=160x90:rate=12:duration=2' -vf 'drawb
 ```
 
 Se usa HLS nativo si el navegador lo admite; de lo contrario, HLS.js 1.6.13. Chrome 158 ya eligió reproducción nativa en CI y la prueba verificó además el camino MSE con HLS.js real. CI [51812711258](https://github.com/cerganico-dot/medialocal-cloud/actions/runs/51812711258) aprobó las 8 regresiones MP4/búsqueda y los 5 checks HLS. Las pruebas de navegador móvil emulado `tests/hls_smoke.py` usan el paquete HLS.js real, reproducen el demo y los segmentos, comprueban controles, recuperación tras fallo temporal de segmento y el botón Reintentar tras fallo del manifiesto; cualquier URL externa de contenido queda interceptada por el test. El servidor de una fuente directa tiene que admitir CORS si el navegador utiliza HLS.js. La compatibilidad con Safari/iOS y transmisiones HLS en vivo requiere validación por separado.
+
+## YouTube integrado v8 (experimental)
+
+Los resultados del buscador pueden abrir el reproductor oficial en MediaLocal, usando el dominio `www.youtube-nocookie.com` de privacidad mejorada. No se crea ningún iframe hasta que el usuario confirma contenido autorizado y pulsa **Mostrar reproductor**; el reproductor oficial decide si el video permite inserción y puede mostrar anuncios. Existe un enlace al origen y el iframe se retira al volver o retirar la confirmación. La integración no descarga videos, no resuelve URLs de medios, no interfiere con anuncios y no promete sustituir YouTube Premium. Referencias: [reproductor integrado](https://developers.google.com/youtube/player_parameters), [privacidad](https://support.google.com/youtube/answer/171780), [anuncios](https://support.google.com/youtube/answer/132596).
+
+Las pruebas de Chrome simulan exclusivamente la respuesta del iframe y del buscador para comprobar navegación, ID permitido, privacidad, controles, tamaño móvil, enlace al origen y limpieza; no acceden a ningún video externo ni demuestran que un video concreto pueda reproducirse. Se mantiene el reproductor propio MP4/HLS probado.
