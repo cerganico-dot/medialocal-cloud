@@ -5,7 +5,7 @@ if (!gecko || !(gecko ==~ /[0-9]+\.[0-9]+\.[0-9]+/)) {
 }
 android {
     namespace 'com.medialocal.nativebrowser'
-    compileSdk 37
+    compileSdk { version = release(37) { minorApiLevel = 0 } }
     defaultConfig {
         applicationId 'com.medialocal.nativebrowser'
         minSdk 26
