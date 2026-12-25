@@ -1,0 +1,111 @@
+name: Deliver verified MediaLocal ARM64 lab APK
+on:
+  push:
+    branches: ['lab/android-geckoview-20261225']
+    paths: ['.github/workflows/deliver-verified-android-apk.yml']
+  workflow_dispatch:
+permissions:
+  actions: read
+  contents: write
+jobs:
+  deliver:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    env:
+      GH_TOKEN: ${{ github.token }}
+      EXPECTED_SHA: bd3b336be30baa98b6cbb3adb2244519f94850412523ab148ebf78bdefa73402
+      SOURCE_COMMIT: 59cdb027537e4b93589e2ef5c0c21de0cefb648d
+      TAG: medialocal-android-lab-20261225-01
+      ASSET: MediaLocal-Android-lab-arm64.apk
+    steps:
+      - name: Download the exact previously verified ARM64 artifact
+        uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 51847724073
+          name: medialocal-gecko-lab-arm64
+          path: downloaded
+      - name: Verify APK integrity and construct attribution
+        shell: bash
+        run: |
+          mapfile -t matches < <(find downloaded -type f -name 'app-arm64-v8a-debug.apk')
+          [ "${#matches[@]}" -eq 1 ]
+          mkdir -p publish
+          cp "${matches[0]}" "publish/$ASSET"
+          printf '%s  %s\n' "$EXPECTED_SHA" "$ASSET" > publish/SHA256SUMS.txt
+          (cd publish && sha256sum --check SHA256SUMS.txt)
+          python - <<'PY'
+          import zipfile, io, os, configparser
+          path='publish/'+os.environ['ASSET']
+          assert os.path.getsize(path)>50000000
+          with zipfile.ZipFile(path) as apk:
+              names=apk.namelist()
+              assert 'AndroidManifest.xml' in names
+              assert any(n.startswith('lib/arm64-v8a/') for n in names)
+              assert not any(n.startswith('lib/x86_64/') for n in names)
+              stamp=''
+              for n in names:
+                  if not n.endswith('omni.ja'): continue
+                  try:
+                      with zipfile.ZipFile(io.BytesIO(apk.read(n))) as omni:
+                          for ini in omni.namelist():
+                              if not ini.endswith(('application.ini','platform.ini')): continue
+                              cfg=configparser.ConfigParser()
+                              cfg.read_string(omni.read(ini).decode('utf-8','replace'))
+                              for section in cfg.sections():
+                                  repo=cfg.get(section,'SourceRepository',fallback='')
+                                  rev=cfg.get(section,'SourceStamp',fallback='')
+                                  if repo and rev and repo.startswith('https://'):
+                                      stamp=f'{repo}/rev/{rev}'
+                  except (zipfile.BadZipFile, configparser.Error): pass
+              with open('publish/DEPENDENCIES.txt','w') as f:
+                  f.write('MediaLocal Android debug laboratory APK.\n')
+                  f.write('Source: https://github.com/cerganico-dot/medialocal-cloud/tree/59cdb027537e4b93589e2ef5c0c21de0cefb648d/android-native\n')
+                  f.write('GeckoView 162.0.20261218144139, Mozilla Public License 2.0; dependencies retain their respective terms.\n')
+                  f.write('Official Mozilla Maven: https://maven.mozilla.org/maven2/org/mozilla/geckoview/geckoview/162.0.20261218144139/\n')
+                  f.write('Mozilla source repository: https://hg.mozilla.org/releases/mozilla-release/\n')
+                  f.write('MPL 2.0: https://www.mozilla.org/MPL/2.0/\n')
+                  if stamp: f.write('Embedded Mozilla source revision: '+stamp+'\n')
+          print('Verified APK size:', os.path.getsize(path))
+          print('Exact SHA-256:', os.environ['EXPECTED_SHA'])
+          PY
+          cat > release-notes.txt <<'TXT'
+          Laboratorio nativo Android ARM64: GeckoView de Mozilla 162.0.20261218144139. APK debug de evaluación, no una release de producción ni Brave Shields. Android 8+ con CPU ARM64.
+          Se trata del archivo exacto que compiló en la prueba verificada https://github.com/cerganico-dot/medialocal-cloud/actions/runs/51847724073. Prueba local de video mudo, navegación y retorno dentro de la misma app en emulador Android 15 aprobada. No se ha comprobado reproducción real o anuncios de YouTube, DRM, inicio de sesión ni teléfono físico. No se garantiza sustitución de Premium. Instalar voluntariamente y no ingresar credenciales en el laboratorio.
+          SHA-256 de MediaLocal-Android-lab-arm64.apk: bd3b336be30baa98b6cbb3adb2244519f94850412523ab148ebf78bdefa73402.
+          Código fuente del laboratorio: https://github.com/cerganico-dot/medialocal-cloud/tree/59cdb027537e4b93589e2ef5c0c21de0cefb648d/android-native
+          GeckoView y avisos: https://www.mozilla.org/MPL/2.0/ — https://maven.mozilla.org/maven2/org/mozilla/geckoview/geckoview/162.0.20261218144139/ — https://hg.mozilla.org/releases/mozilla-release/
+          TXT
+      - name: Publish the verified APK as an explicitly marked prerelease
+        shell: bash
+        run: |
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release already exists; refusing to replace any asset."
+            exit 1
+          fi
+          gh release create "$TAG" "publish/$ASSET" publish/SHA256SUMS.txt publish/DEPENDENCIES.txt \
+            --repo "$GITHUB_REPOSITORY" --target "$SOURCE_COMMIT" --title "MediaLocal Android · laboratorio ARM64" \
+            --prerelease --latest=false --notes-file release-notes.txt
+      - name: Verify release metadata and direct public download
+        shell: bash
+        run: |
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json tagName,url,isPrerelease,assets > release-verification.json
+          jq -e --arg asset "$ASSET" '.isPrerelease and ([.assets[]|select(.name==$asset and .size>50000000)]|length==1)' release-verification.json
+          jq . release-verification.json
+          url="https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/$ASSET"
+          curl --fail --show-error --silent --location --retry 5 --retry-all-errors --max-time 120 "$url" -o direct.apk
+          echo "$EXPECTED_SHA  direct.apk" | sha256sum --check
+          cmp publish/"$ASSET" direct.apk
+          echo "Verified direct APK URL: $url"
+          echo "Verified direct APK size: $(stat -c %s direct.apk)"
+      - name: Save release verification
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: medialocal-apk-release-verification
+          if-no-files-found: warn
+          path: |
+            release-verification.json
+            publish/SHA256SUMS.txt
+            publish/DEPENDENCIES.txt
+          retention-days: 7
