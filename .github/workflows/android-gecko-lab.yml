@@ -43,7 +43,8 @@ jobs:
       - name: Verify SDK and build APK plus unit and instrumentation tests
         shell: bash
         run: |
-          sdkmanager "platforms;android-37"
+          sdkmanager --list --channel=3 | grep -E "platforms;android-(37|CinnamonBun)|build-tools;37" || true
+          sdkmanager --channel=3 "platforms;android-37"
           cd android-native
           gradle --no-daemon -PgeckoviewVersion="$GECKO_VERSION" :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest
           sha256sum app/build/outputs/apk/debug/app-debug.apk | tee apk-sha256.txt
