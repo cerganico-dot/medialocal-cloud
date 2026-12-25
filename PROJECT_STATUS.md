@@ -1,0 +1,16 @@
+# Estado coordinado — MediaLocal
+Actualizado 25/12/2026, 18:02 ART. Web PWA y prototipos nativos experimentales.
+
+## Confirmado
+- [PWA v10](https://cerganico-dot.github.io/medialocal-cloud/?v=10) búsqueda, favoritos, diseño móvil/desktop, reproductor integrado oficial al seleccionar tarjeta, listo para Play. [CI 18/18](https://github.com/cerganico-dot/medialocal-cloud/actions/runs/51817631168). YouTube conserva anuncios y restricciones.
+- Reproductor propio admite video local y archivos HTTPS directos autorizados, HLS (nativo o hls.js), pruebas con patrón sintético silencioso. No extractor ni proxy.
+- LibreTube y NewPipe presentan fallos abiertos de reproducción [LibreTube 8959](https://github.com/libre-tube/LibreTube/issues/8959) y [NewPipe 13824](https://github.com/TeamNewPipe/NewPipe/issues/13824). No prometer sustituto Premium estable.
+- Brave Android/iOS o Firefox con bloqueador general son navegadores alternativos; no heredan protecciones dentro de MediaLocal por abrir un iframe, ni equivalen a SDK Brave.
+
+## Prototipos dentro de la app
+- Requisito: navegar y reproducir dentro de MediaLocal, sin redirigir a otra app. No se modifica v10 hasta verificar.
+- [Android GeckoView](https://github.com/cerganico-dot/medialocal-cloud/tree/lab/android-geckoview-20261225): motor Mozilla embebido, barra y navegación interna. APK compilado, prueba emulador pendiente; no es Brave/Shields.
+- [iOS WKWebView](https://github.com/cerganico-dot/medialocal-cloud/tree/lab/ios-webkit-shell-20261225/ios-lab): código aislado y [CI simulador en cola](https://github.com/cerganico-dot/medialocal-cloud/actions/runs/51846082903). Argentina: ruta WebKit nativa, no motor Brave/Blink embebible verificado; firma de iPhone pendiente.
+- Pruebas sólo con archivos autorizados o sintéticos silenciosos, no extracción/proxy de YouTube ni descarga de material protegido. Bloqueo de contenido general, no prometer reproducción sin anuncios. Especificar claramente qué se comprobó y qué falta.
+
+Leer estado y evidencia antes de duplicar implementación; sin gastos ni servicios nuevos.
