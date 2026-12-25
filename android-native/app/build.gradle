@@ -1,0 +1,30 @@
+plugins { id 'com.android.application' }
+def gecko = providers.gradleProperty('geckoviewVersion').orNull
+if (!gecko || !(gecko ==~ /[0-9]+\.[0-9]+\.[0-9]+/)) {
+    throw new GradleException('Use -PgeckoviewVersion=<exact stable Mozilla Maven release>')
+}
+android {
+    namespace 'com.medialocal.nativebrowser'
+    compileSdk 36
+    defaultConfig {
+        applicationId 'com.medialocal.nativebrowser'
+        minSdk 26
+        targetSdk 35
+        versionCode 1
+        versionName '0.1-prototype'
+        testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
+        buildConfigField 'String', 'GECKO_VERSION', '"' + gecko + '"'
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    buildFeatures { buildConfig true }
+}
+dependencies {
+    implementation "org.mozilla.geckoview:geckoview:${gecko}"
+    testImplementation 'junit:junit:4.13.2'
+    androidTestImplementation 'androidx.test:runner:1.6.2'
+    androidTestImplementation 'androidx.test:core:1.6.1'
+    androidTestImplementation 'androidx.test.ext:junit:1.2.1'
+}
