@@ -1,69 +1,79 @@
-<!DOCTYPE html>
-<html lang="en">
+<!doctype html>
+<html lang="es-AR">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>MediaLocal PWA</title>
-  <link rel="stylesheet" href="styles.css">
-  <link rel="manifest" href="manifest.json">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#2b2b2b">
+  <title>MediaLocal PWA</title>
+  <link rel="stylesheet" href="styles.css?v=6">
+  <link rel="manifest" href="manifest.json">
 </head>
 <body>
   <header class="app-header">
     <div class="brand">MediaLocal</div>
-    <div class="search-wrap">
-      <input type="search" id="search" placeholder="Buscar en YouTube..." autocomplete="off">
-      <button id="search-btn" class="icon-btn" aria-label="Search">🔍</button>
-      <button id="clear-search" class="icon-btn" aria-label="Clear">×</button>
-    </div>
-    <div class="status" id="status">Online</div>
+    <form id="search-form" class="search-wrap">
+      <input type="search" id="search" aria-label="Buscar en YouTube" placeholder="Buscar en YouTube…" autocomplete="off">
+      <button id="search-btn" class="icon-btn" aria-label="Buscar" type="submit">🔍</button>
+      <button id="clear-search" class="icon-btn" aria-label="Limpiar búsqueda" type="button">×</button>
+    </form>
+    <div class="status" id="status" role="status">Online</div>
   </header>
-
-  <nav class="tabs" role="tablist" aria-label="Views">
-    <button role="tab" id="tab-library" aria-selected="true">Library</button>
-    <button role="tab" id="tab-favorites">Favorites</button>
+  <nav class="tabs" role="tablist" aria-label="Vistas">
+    <button role="tab" id="tab-library" aria-selected="true">Biblioteca</button>
+    <button role="tab" id="tab-favorites" aria-selected="false">Favoritos</button>
   </nav>
-
   <main>
-    <section id="library-view" aria-label="Library">
-      <div class="toolbar"><input id="endpoint" type="hidden" value="https://medialocal-search.onrender.com"><small>Los resultados de YouTube abren la fuente; reproducción independiente pendiente.</small>
-        <span class="count" id="library-count">0 items</span>
+    <section id="library-view" aria-label="Biblioteca">
+      <div class="toolbar">
+        <input id="endpoint" type="hidden" value="https://medialocal-search.onrender.com">
+        <small>La búsqueda de YouTube abre los resultados en la fuente original. El reproductor propio admite archivos propios o fuentes directas autorizadas.</small>
+        <span class="count" id="library-count">0</span>
       </div>
-      <div class="grid" id="grid"></div>
-      <p id="empty" class="empty">No matching media.</p>
+      <section class="source-panel" aria-label="Reproducción propia">
+        <h2>Reproducir tus videos</h2>
+        <label class="source-file" for="local-file">Abrir archivo de video <input id="local-file" type="file" accept="video/*,.mp4,.webm,.m4v,.mov"></label>
+        <p class="source-note">El archivo se reproduce en tu navegador y no se sube a ningún servidor.</p>
+        <form id="direct-form">
+          <label for="direct-url">URL HTTPS directa de un video autorizado</label>
+          <div class="source-row">
+            <input id="direct-url" type="url" placeholder="https://…/video.mp4" required autocomplete="off">
+            <select id="direct-type" aria-label="Formato"><option value="mp4">MP4/M4V</option><option value="webm">WebM</option><option value="hls">HLS (.m3u8)</option></select>
+          </div>
+          <label class="attest"><input type="checkbox" id="direct-rights" required> Es mi contenido o tengo autorización para reproducirlo directamente.</label>
+          <button id="direct-open" class="source-button" type="submit">Abrir video</button>
+          <p id="source-message" class="source-note" role="status"></p>
+        </form>
+      </section>
+      <div id="grid" class="grid"></div>
+      <p id="empty" class="empty" hidden>No hay videos en esta vista.</p>
     </section>
-
-    <section id="player-view" class="hidden" aria-label="Player">
-      <button id="back" class="back">← Library</button>
+    <section id="player-view" class="hidden" aria-label="Reproductor">
+      <button id="back" class="back">← Biblioteca</button>
       <div class="player-wrap">
-        <video id="video" controls playsinline preload="metadata" poster=""></video>
-        <div id="hls-notice" class="notice">HLS playback requires native HLS support (Safari/iOS or compatible browser).</div>
+        <video id="video" controls playsinline preload="metadata"></video>
       </div>
       <div class="meta">
-        <h1 id="title">Title</h1>
+        <h1 id="title"></h1>
         <p id="desc"></p>
+        <p id="player-status" class="notice" role="status" aria-live="polite"></p>
         <div class="actions">
-          <button id="fav-btn" class="fav-btn">☆ Favorite</button>
-          <button id="dl-btn" class="dl-btn">Download</button>
+          <button id="play-toggle" class="fav-btn" type="button">▶ Reproducir</button>
+          <button id="retry" class="fav-btn" type="button" hidden>Reintentar</button>
+          <button id="fav-btn" class="fav-btn" type="button">☆ Favorito</button>
+          <a id="dl-btn" class="dl-btn" download>Guardar archivo</a>
         </div>
       </div>
     </section>
   </main>
-
   <template id="item-tpl">
-    <article class="card" data-id="" data-src="" data-type="" data-poster="">
-      <div class="thumb-wrap">
-        <img class="thumb" src="" alt="" loading="lazy">
-        <div class="type-badge"></div>
-      </div>
-      <div class="card-body">
-        <h3 class="card-title"></h3>
-        <p class="card-meta"></p>
-      </div>
+    <article class="card">
+      <button class="card-open" type="button">
+        <div class="thumb-wrap"><img class="thumb" alt="" loading="lazy"><div class="type-badge"></div></div>
+        <div class="card-body"><h3 class="card-title"></h3><p class="card-meta"></p></div>
+      </button>
+      <button class="fav-mark" type="button" hidden>☆</button>
     </article>
   </template>
-
-  <script src="https://cdn.jsdelivr.net/npm/hls.js@1.6.13/dist/hls.min.js"></script>
-  <script src="app.js?v=5"></script>
+  <script src="app.js?v=6" defer></script>
 </body>
 </html>

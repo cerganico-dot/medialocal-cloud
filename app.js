@@ -1,284 +1,243 @@
 'use strict';
-
-const MEDIA = [
-  {
-    id: 'sample-mp4',
-    title: 'Sample MP4 Video',
-    desc: 'Authorized direct MP4 source for local playback testing.',
-    src: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4',
-    type: 'mp4',
-    poster: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/images/BigBuckBunny.jpg',
-    duration: '59:58'
-  },
-  {
-    id: 'sample-hls',
-    title: 'Sample HLS Stream',
-    desc: 'Authorized direct HLS (M3U8) source. Native HLS support required.',
-    src: 'https://bitdash-a.akamaihd.net/content/sintel/sintel.m3u8',
-    type: 'hls',
-    poster: 'https://upload.wikimedia.org/wikipedia/commons/thumb/a/a4/Sintel_poster.png/320px-Sintel_poster.png',
-    duration: '14:49'
-  }
-];
-
-const FAV_KEY = 'medialocal_favorites';
-
-const endpoint = () => new URL($('#endpoint').value.trim());
-
 const $ = (sel) => document.querySelector(sel);
-const $$ = (sel) => Array.from(document.querySelectorAll(sel));
-
-const headerStatus = $('#status');
-const searchInput = $('#search');
-const clearBtn = $('#clear-search');
-const searchBtn = $('#search-btn');
-const grid = $('#grid');
-const empty = $('#empty');
-const libraryCount = $('#library-count');
-const libraryView = $('#library-view');
-const playerView = $('#player-view');
-const backBtn = $('#back');
-const video = $('#video');
-const hlsNotice = $('#hls-notice');
-const titleEl = $('#title');
-const descEl = $('#desc');
-const favBtn = $('#fav-btn');
-const dlBtn = $('#dl-btn');
-const tpl = $('#item-tpl');
-
-let favorites = new Set(loadFavorites());
-let currentItem = null;
-let hls = null;
-let fallbackUsed = false;
+const media = [{ id: 'demo-silencioso', title: 'Prueba de reproducción sin audio', desc: 'Patrón visual original generado para MediaLocal; no contiene audio. Se sirve desde esta misma página.', src: 'demo/medialocal-test.mp4', type: 'mp4', poster: 'demo/poster.svg', duration: '0:06', downloadable: true }];
+const FAV_KEY = 'medialocal_favorites';
+const headerStatus = $('#status'), grid = $('#grid'), empty = $('#empty'), count = $('#library-count');
+const searchInput = $('#search'), libraryView = $('#library-view'), playerView = $('#player-view');
+const video = $('#video'), playerStatus = $('#player-status'), playBtn = $('#play-toggle'), retryBtn = $('#retry');
+const title = $('#title'), desc = $('#desc'), favBtn = $('#fav-btn'), dlBtn = $('#dl-btn');
+let favorites = new Set(loadFavorites()), currentItem = null, hls = null, hlsPromise, loadId = 0, searchId = 0, searchController;
+let view = 'library', searchItems = null, localUrl = null;
 
 function loadFavorites() {
-  try {
-    const raw = localStorage.getItem(FAV_KEY);
-    return raw ? JSON.parse(raw) : [];
-  } catch (e) {
-    return [];
-  }
+  try { const value = JSON.parse(localStorage.getItem(FAV_KEY) || '[]'); return Array.isArray(value) ? value : []; }
+  catch { return []; }
 }
-
-function saveFavorites() {
-  try {
-    localStorage.setItem(FAV_KEY, JSON.stringify([...favorites]));
-  } catch (e) {
-    // storage unavailable; favorites are session-only
-  }
+function saveFavorites() { try { localStorage.setItem(FAV_KEY, JSON.stringify([...favorites])); } catch {} }
+function toggleFavorite(id) { if (favorites.has(id)) favorites.delete(id); else favorites.add(id); saveFavorites(); updateFav(); render(); }
+function updateFav() {
+  favBtn.hidden = !currentItem || !currentItem.id || !media.some(x => x.id === currentItem.id);
+  favBtn.textContent = currentItem && favorites.has(currentItem.id) ? '★ Favorito' : '☆ Favorito';
 }
+function updateConnection() { headerStatus.textContent = navigator.onLine === false ? 'Sin conexión' : 'Online'; }
+window.addEventListener('online', updateConnection);
+window.addEventListener('offline', updateConnection);
+updateConnection();
 
-function isOnline() {
-  return navigator.onLine !== false;
-}
-
-function updateStatus() {
-  headerStatus.textContent = isOnline() ? 'Online' : 'Offline (cached)';
-}
-
-window.addEventListener('online', updateStatus);
-window.addEventListener('offline', updateStatus);
-updateStatus();
-
-function escapeHtml(text) {
-  const d = document.createElement('div');
-  d.textContent = text;
-  return d.innerHTML;
-}
-
-function render(items, container = grid) {
-  container.innerHTML = '';
-  if (items.length === 0) {
-    empty.hidden = false;
-    return;
-  }
-  empty.hidden = true;
-  const frag = document.createDocumentFragment();
-  items.forEach((item) => {
-    const clone = tpl.content.cloneNode(true);
-    const card = clone.querySelector('.card');
-    card.dataset.id = item.id;
-    card.dataset.src = item.src;
-    card.dataset.type = item.type;
-    card.dataset.poster = item.poster || '';
-
-    const thumb = clone.querySelector('.thumb');
-    thumb.src = item.poster || '';
-    thumb.alt = item.title;
-
-    const badge = clone.querySelector('.type-badge');
-    badge.textContent = item.type.toUpperCase();
-
-    clone.querySelector('.card-title').textContent = item.title;
-    clone.querySelector('.card-meta').textContent = item.duration;
-
-    const favMark = document.createElement('span');
-    favMark.className = 'fav-mark';
-    favMark.textContent = favorites.has(item.id) ? '★' : '☆';
-    favMark.setAttribute('aria-label', favorites.has(item.id) ? 'Favorited' : 'Favorite');
-    card.querySelector('.card-body').appendChild(favMark);
-
-    card.addEventListener('click', (e) => {
-      if (e.target.closest('.fav-mark')) return;
-      if (item.source) { window.open(item.source, '_blank', 'noopener,noreferrer'); return; }
-      openPlayer(item);
+function render() {
+  const items = view === 'favorites' ? media.filter(m => favorites.has(m.id)) : searchItems ?? media;
+  grid.replaceChildren();
+  empty.hidden = items.length > 0;
+  count.textContent = items.length + (view === 'favorites' ? ' favoritos' : searchItems !== null ? ' resultados' : ' videos');
+  items.forEach(item => {
+    const card = $('#item-tpl').content.cloneNode(true);
+    const button = card.querySelector('.card-open'), img = card.querySelector('.thumb'), mark = card.querySelector('.fav-mark');
+    if (item.poster) img.src = item.poster; else img.hidden = true;
+    img.alt = '';
+    card.querySelector('.type-badge').textContent = item.source ? 'YOUTUBE · ENLACE' : item.type.toUpperCase();
+    card.querySelector('.card-title').textContent = item.title;
+    card.querySelector('.card-meta').textContent = item.source ? item.author + ' · Abrir fuente' : item.duration;
+    button.setAttribute('aria-label', item.source ? 'Abrir en YouTube: ' + item.title : 'Reproducir: ' + item.title);
+    button.addEventListener('click', () => {
+      if (item.source) window.open(item.source, '_blank', 'noopener,noreferrer');
+      else openPlayer(item);
     });
-
-    favMark.addEventListener('click', (e) => {
-      e.stopPropagation();
-      toggleFavorite(item.id);
-      render(filteredItems());
-    });
-
-    frag.appendChild(card);
+    if (!item.source) {
+      mark.hidden = false;
+      mark.textContent = favorites.has(item.id) ? '★' : '☆';
+      mark.setAttribute('aria-label', favorites.has(item.id) ? 'Quitar favorito' : 'Agregar favorito');
+      mark.addEventListener('click', () => toggleFavorite(item.id));
+    }
+    grid.append(card);
   });
-  container.appendChild(frag);
 }
-
-function filteredItems() {
-  const q = searchInput.value.trim().toLowerCase();
-  return MEDIA.filter((m) => m.title.toLowerCase().includes(q) || m.desc.toLowerCase().includes(q));
+function setView(nextView) {
+  if (currentItem) closePlayer(false);
+  view = nextView;
+  $('#tab-library').setAttribute('aria-selected', String(view === 'library'));
+  $('#tab-favorites').setAttribute('aria-selected', String(view === 'favorites'));
+  render();
 }
+$('#tab-library').addEventListener('click', () => setView('library'));
+$('#tab-favorites').addEventListener('click', () => setView('favorites'));
 
-function renderLibrary() {
-  const items = filteredItems();
-  render(items, grid);
-  libraryCount.textContent = `${items.length} item${items.length !== 1 ? 's' : ''}`;
+function safeThumbnail(raw) {
+  try { const u = new URL(raw); return u.protocol === 'https:' ? u.href : ''; } catch { return ''; }
 }
-
-function toggleFavorite(id) {
-  if (favorites.has(id)) favorites.delete(id);
-  else favorites.add(id);
-  saveFavorites();
-  renderLibrary();
+function searchVideos(e) {
+  e.preventDefault();
+  const q = searchInput.value.trim();
+  if (!q) return clearSearch();
+  searchController?.abort();
+  const controller = new AbortController(), id = ++searchId;
+  searchController = controller;
+  if (currentItem) closePlayer(false);
+  view = 'library';
+  setView('library');
+  headerStatus.textContent = 'Buscando…';
+  const base = new URL($('#endpoint').value);
+  const url = new URL('/api/v1/search', base);
+  url.search = new URLSearchParams({ q, type: 'video' });
+  let timer = setTimeout(() => controller.abort(), 15000);
+  fetch(url, { signal: controller.signal })
+    .then(res => { if (!res.ok) throw new Error('HTTP ' + res.status); return res.json(); })
+    .then(data => {
+      if (id !== searchId) return;
+      const list = Array.isArray(data) ? data : (Array.isArray(data.videos) ? data.videos : []);
+      searchItems = list.filter(v => v && /^[A-Za-z0-9_-]{11}$/.test(v.videoId || v.id || '')).map(v => ({
+        id: v.videoId || v.id,
+        title: v.title || 'Video de YouTube',
+        author: v.author || 'YouTube',
+        source: 'https://www.youtube.com/watch?v=' + encodeURIComponent(v.videoId || v.id),
+        poster: safeThumbnail(v.videoThumbnails?.[0]?.url || v.thumbnailUrl),
+        type: 'source'
+      }));
+      headerStatus.textContent = searchItems.length + ' resultados';
+      render();
+    })
+    .catch(err => {
+      if (id !== searchId) return;
+      headerStatus.textContent = err.name === 'AbortError' ? 'Búsqueda sin respuesta. Reintentá.' : 'Error de búsqueda. Reintentá.';
+      searchItems = null;
+      render();
+    }).finally(() => { clearTimeout(timer); if (searchController === controller) searchController = null; });
 }
+function clearSearch() {
+  ++searchId; searchController?.abort(); searchController = null; searchItems = null;
+  searchInput.value = ''; setView('library'); updateConnection(); searchInput.focus();
+}
+$('#search-form').addEventListener('submit', searchVideos);
+$('#clear-search').addEventListener('click', clearSearch);
 
-function openPlayer(item) {
-  currentItem = item;
-  fallbackUsed = false;
-  if(hls){hls.destroy();hls=null;}
+function mediaMessage(message, canRetry = false) { playerStatus.textContent = message; retryBtn.hidden = !canRetry; }
+function destroyPlayback(keepLocal = false) {
+  ++loadId;
+  if (hls) { hls.destroy(); hls = null; }
   video.pause();
-  titleEl.textContent = item.title;
-  descEl.textContent = item.desc;
-  dlBtn.href = item.src;
-  dlBtn.download = '';
-
   video.removeAttribute('src');
   video.load();
+  if (!keepLocal && localUrl) { URL.revokeObjectURL(localUrl); localUrl = null; }
+}
+function getHls() {
+  if (window.Hls) return Promise.resolve(window.Hls);
+  if (!hlsPromise) {
+    hlsPromise = new Promise((resolve, reject) => {
+      const script = document.createElement('script');
+      script.src = 'https://cdn.jsdelivr.net/npm/hls.js@1.6.13/dist/hls.min.js';
+      script.onload = () => window.Hls ? resolve(window.Hls) : reject(new Error('HLS no disponible'));
+      script.onerror = () => { script.remove(); reject(new Error('HLS no disponible')); };
+      document.head.append(script);
+    }).catch(error => { hlsPromise = null; throw error; });
+  }
+  return hlsPromise;
+}
+async function loadCurrent() {
+  if (!currentItem) return;
+  destroyPlayback(true);
+  const id = loadId, item = currentItem;
   video.poster = item.poster || '';
-
-  const canHLS = typeof video.canPlayType === 'function' && video.canPlayType('application/vnd.apple.mpegurl') !== '';
-  hlsNotice.hidden = item.type !== 'hls' || canHLS;
-
-  if (item.type === 'hls' && !canHLS) {
-    video.style.display = '';
-    if(window.Hls && Hls.isSupported()){ hlsNotice.hidden=true; hls=new Hls(); hls.attachMedia(video); hls.loadSource(item.src); hls.on(Hls.Events.ERROR, (_,d)=>{if(d.fatal) headerStatus.textContent='HLS: '+d.details;}); } else { hlsNotice.hidden=false; }
+  mediaMessage('Cargando video…');
+  if (item.type === 'hls' && !video.canPlayType('application/vnd.apple.mpegurl')) {
+    try {
+      const Hls = await getHls();
+      if (id !== loadId) return;
+      if (!Hls.isSupported()) throw new Error('HLS no compatible');
+      hls = new Hls();
+      hls.on(Hls.Events.ERROR, (_, info) => {
+        if (id === loadId && info.fatal) mediaMessage('No se pudo abrir HLS. Verificá permisos, URL y conexión.', true);
+      });
+      hls.attachMedia(video);
+      hls.loadSource(item.src);
+    } catch {
+      if (id === loadId) mediaMessage('Tu navegador no admite HLS o no pudo cargar el soporte. Probá un MP4 autorizado.', true);
+    }
   } else {
-    video.style.display = '';
     video.src = item.src;
     video.load();
   }
-
-  favBtn.textContent = favorites.has(item.id) ? '★ Favorited' : '☆ Favorite';
-  libraryView.classList.add('hidden');
-  playerView.classList.remove('hidden');
-  backBtn.focus();
 }
-
-function closePlayer() {
-  if(hls){hls.destroy();hls=null;}
-  currentItem=null;
-  video.pause();
-  video.removeAttribute('src');
-  video.load();
-  playerView.classList.add('hidden');
-  libraryView.classList.remove('hidden');
-  grid.focus();
+function openPlayer(item) {
+  destroyPlayback();
+  currentItem = item;
+  title.textContent = item.title;
+  desc.textContent = item.desc || '';
+  dlBtn.hidden = !item.downloadable;
+  if (item.downloadable) { dlBtn.href = item.src; dlBtn.download = item.filename || 'medialocal-test.mp4'; }
+  else dlBtn.removeAttribute('href');
+  updateFav();
+  libraryView.classList.add('hidden'); playerView.classList.remove('hidden');
+  playBtn.textContent = '▶ Reproducir';
+  loadCurrent();
+  playBtn.focus();
 }
-
-searchInput.addEventListener('input', renderLibrary);
-clearBtn.addEventListener('click', () => {
-  searchInput.value = '';
-  searchInput.focus();
-  renderLibrary();
-});
-searchBtn.addEventListener('click', searchVideos);
-searchInput.addEventListener('keydown', e => { if(e.key === 'Enter') searchVideos(); });
-
-function searchVideos() {
-  const q = searchInput.value.trim();
-  if (!q) return renderLibrary();
-  let base; try { base = endpoint(); if (base.protocol !== 'https:') throw Error(); } catch { headerStatus.textContent = 'Ingresá una instancia HTTPS válida'; return; }
-  const url = new URL('/api/v1/search', base); url.search = new URLSearchParams({q,type:'video'}); headerStatus.textContent = 'Buscando…';
-  fetch(url, {signal: AbortSignal.timeout(15000)})
-    .then((res) => {
-      if (!res.ok) throw new Error('Search failed');
-      return res.json();
-    })
-    .then((data) => {
-      const list = Array.isArray(data) ? data : (data.videos || []);
-      const items = list.map((v) => ({
-        id: v.id || v.videoId || '',
-        title: v.title || '',
-        author: v.author || '',
-        src: '',
-        source: 'https://www.youtube.com/watch?v=' + encodeURIComponent(v.videoId),
-        poster: v.videoThumbnails?.[0]?.url || v.thumbnailUrl || '',
-        type: v.liveNow ? 'live' : 'source',
-        duration: v.author || '',
-        liveNow: !!v.liveNow
-      }));
-      render(items, grid);
-      headerStatus.textContent = `${items.length} resultados`;
-      libraryCount.textContent = `${items.length} resultados`;
-      empty.hidden = items.length > 0;
-    })
-    .catch((err) => {
-      console.error(err);
-      headerStatus.textContent = 'Error de búsqueda: ' + err.message;
-      renderLibrary();
-    });
+function closePlayer(doFocus = true) {
+  currentItem = null;
+  destroyPlayback();
+  dlBtn.removeAttribute('href');
+  playerView.classList.add('hidden'); libraryView.classList.remove('hidden');
+  if (doFocus) searchInput.focus();
 }
-
-backBtn.addEventListener('click', closePlayer);
-
-favBtn.addEventListener('click', () => {
+$('#back').addEventListener('click', () => closePlayer());
+favBtn.addEventListener('click', () => { if (currentItem?.id) toggleFavorite(currentItem.id); });
+retryBtn.addEventListener('click', loadCurrent);
+playBtn.addEventListener('click', async () => {
   if (!currentItem) return;
-  toggleFavorite(currentItem.id);
-  favBtn.textContent = favorites.has(currentItem.id) ? '★ Favorited' : '☆ Favorite';
+  const id = loadId;
+  if (!video.paused) return video.pause();
+  if (video.ended) video.currentTime = 0;
+  try { await video.play(); }
+  catch {
+    if (currentItem && id === loadId) mediaMessage('No se pudo reproducir. Revisá formato o conexión; también podés reintentar.', true);
+  }
 });
-
-$('#tab-library').addEventListener('click', () => {
-  $('#tab-library').setAttribute('aria-selected', 'true');
-  $('#tab-favorites').setAttribute('aria-selected', 'false');
-  libraryView.classList.remove('hidden');
-  playerView.classList.add('hidden');
-});
-
-$('#tab-favorites').addEventListener('click', () => {
-  $('#tab-library').setAttribute('aria-selected', 'false');
-  $('#tab-favorites').setAttribute('aria-selected', 'true');
-  const favs = MEDIA.filter((m) => favorites.has(m.id));
-  render(favs, grid);
-  libraryCount.textContent = `${favs.length} favorite${favs.length !== 1 ? 's' : ''}`;
-  empty.hidden = favs.length > 0;
-  libraryView.classList.remove('hidden');
-  playerView.classList.add('hidden');
-});
-
+video.addEventListener('loadedmetadata', () => { if (currentItem) mediaMessage('Video listo.'); });
+video.addEventListener('playing', () => { if (currentItem) { mediaMessage('Reproduciendo'); playBtn.textContent = '❚❚ Pausar'; } });
+video.addEventListener('pause', () => { playBtn.textContent = '▶ Reproducir'; if (currentItem && !video.ended && video.readyState >= 1 && !video.error) mediaMessage('Pausado'); });
+video.addEventListener('ended', () => { if (currentItem) { mediaMessage('Video finalizado.'); playBtn.textContent = '▶ Reproducir'; } });
+video.addEventListener('waiting', () => { if (currentItem && !video.paused) mediaMessage('Cargando video…'); });
 video.addEventListener('error', () => {
-  const err = video.error;
-  console.error('Video error', err);
-  if (!currentItem) return;
-  if(currentItem.id === 'sample-mp4' && !fallbackUsed){ fallbackUsed=true; video.src='https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4'; video.load(); descEl.textContent='Fuente alternativa MP4 de prueba'; return; }
-  descEl.textContent='Error de reproducción: '+(err?.code ?? '?')+' '+(err?.message || '')+' | '+video.currentSrc;
+  if (!currentItem || !video.error) return;
+  const errors = { 1: 'Reproducción interrumpida.', 2: 'No se pudo acceder al archivo.', 3: 'Error al decodificar el video.', 4: 'Formato o fuente no compatible.' };
+  mediaMessage((errors[video.error.code] || 'Error de reproducción.') + ' Revisá la fuente y el formato.', true);
 });
 
-renderLibrary();
+$('#local-file').addEventListener('change', e => {
+  const file = e.target.files?.[0];
+  if (!file) return;
+  e.target.value = '';
+  if (!(file.type.startsWith('video/') || /\.(mp4|webm|m4v|mov)$/i.test(file.name))) {
+    $('#source-message').textContent = 'Seleccioná un archivo de video compatible.';
+    return;
+  }
+  const src = URL.createObjectURL(file);
+  openPlayer({ title: file.name, filename: file.name, src, desc: 'Archivo local. No se envía a ningún servidor.', type: 'file', downloadable: true });
+  localUrl = src;
+});
 
-// Service worker registration
-if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('sw.js').catch((e) => {
-    console.warn('SW registration failed', e);
-  });
+function directMediaUrl(raw) {
+  let u;
+  try { u = new URL(raw.trim()); } catch { throw new Error('Ingresá una URL HTTPS válida.'); }
+  if (u.protocol !== 'https:' || u.username || u.password) throw new Error('Ingresá una URL HTTPS sin credenciales.');
+  const host = u.hostname.toLowerCase();
+  if (/(^|\.)(youtube\.com|youtu\.be|googlevideo\.com|youtube-nocookie\.com|ytimg\.com|netflix\.com|nflxvideo\.net|spotify\.com|scdn\.co|disneyplus\.com|hulu\.com|primevideo\.com|tiktok\.com|instagram\.com|facebook\.com|fbcdn\.net)$/.test(host)) {
+    throw new Error('Los servicios de video deben abrirse en su fuente original; ingresá un archivo directo autorizado.');
+  }
+  if (!/\.(mp4|m4v|webm|m3u8|mov)$/i.test(u.pathname)) throw new Error('La URL debe apuntar al archivo .mp4, .m4v, .webm, .mov o .m3u8, no a una página.');
+  return u.href;
 }
+$('#direct-form').addEventListener('submit', e => {
+  e.preventDefault();
+  const message = $('#source-message');
+  if (!$('#direct-rights').checked) { message.textContent = 'Confirmá que es una fuente autorizada.'; return; }
+  try {
+    const src = directMediaUrl($('#direct-url').value);
+    const path = new URL(src).pathname;
+    const type = /\.m3u8$/i.test(path) ? 'hls' : /\.webm$/i.test(path) ? 'webm' : 'mp4';
+    if (type !== $('#direct-type').value) throw new Error('El formato elegido no coincide con el archivo.');
+    message.textContent = '';
+    openPlayer({ title: 'Video directo autorizado', src, type, desc: 'Fuente directa elegida por vos. El contenido se reproduce en el navegador.' });
+  } catch (err) { message.textContent = err.message; }
+});
+window.addEventListener('pagehide', () => { if (currentItem) closePlayer(false); });
+render();
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});

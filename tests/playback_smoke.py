@@ -1,0 +1,108 @@
+"""Browser acceptance test. Uses only a synthetic silent video and mocked search metadata."""
+import json
+import threading
+from functools import partial
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from playwright.sync_api import sync_playwright
+
+ROOT = Path(__file__).resolve().parents[1]
+DEMO = ROOT / 'demo' / 'medialocal-test.mp4'
+httpd = ThreadingHTTPServer(('127.0.0.1', 0), partial(SimpleHTTPRequestHandler, directory=str(ROOT)))
+threading.Thread(target=httpd.serve_forever, daemon=True).start()
+url = f'http://127.0.0.1:{httpd.server_port}/'
+checks = []
+
+def record(name, data=None):
+    checks.append({'check': name, 'result': 'pass', 'data': data})
+
+def ready(page):
+    page.wait_for_function("document.querySelector('#video').readyState >= 2", timeout=15000)
+
+def play(page):
+    ready(page)
+    page.locator('#play-toggle').click()
+    page.wait_for_function("document.querySelector('#video').currentTime > 0.5", timeout=12000)
+    return page.locator('#video').evaluate("(v)=>({time:v.currentTime, width:v.videoWidth, height:v.videoHeight, duration:v.duration, paused:v.paused})")
+
+try:
+    with sync_playwright() as p:
+        browser = p.chromium.launch(headless=True, args=['--no-sandbox'])
+        context = browser.new_context(viewport={'width':390, 'height':844}, service_workers='block')
+        page = context.new_page()
+        unexpected = []
+        def route_all(route):
+            request = route.request
+            if request.url.startswith(url):
+                return route.continue_()
+            if request.url.startswith('https://medialocal-search.onrender.com/api/v1/search'):
+                return route.fulfill(json=[{'videoId':'ML123456789', 'title':'Resultado simulado', 'author':'Canal de prueba'}], headers={'Access-Control-Allow-Origin':'*'})
+            if request.url == 'https://media.example.invalid/demo.mp4':
+                return route.fulfill(path=str(DEMO), content_type='video/mp4', headers={'Access-Control-Allow-Origin':'*'})
+            if request.url == 'https://media.example.invalid/broken.mp4':
+                return route.abort()
+            if request.url.startswith('https://www.youtube.com/watch?v=ML123456789'):
+                return route.fulfill(body='Fuente simulada', content_type='text/plain')
+            unexpected.append(request.url)
+            return route.abort()
+        context.route('**/*', route_all)
+        page.goto(url)
+        assert page.locator('.card').count() == 1
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), 'mobile width overflow'
+        record('mobile layout', {'width':390})
+        page.get_by_role('button', name='Reproducir: Prueba de reproducción sin audio').click()
+        frame = play(page)
+        assert frame['width'] == 160 and frame['height'] == 90 and frame['duration'] >= 5.9 and not frame['paused'], frame
+        page.locator('#play-toggle').click()
+        assert page.locator('#video').evaluate("(v)=>v.paused")
+        page.locator('#video').evaluate("(v)=>v.currentTime=3")
+        page.wait_for_function("Math.abs(document.querySelector('#video').currentTime-3)<0.1 && !document.querySelector('#video').seeking")
+        record('hosted MP4 decoded, plays, pauses and seeks', frame)
+        page.locator('#fav-btn').click()
+        page.locator('#back').click()
+        assert page.locator('#video').evaluate("(v)=>v.paused && !v.hasAttribute('src')")
+        page.locator('#tab-favorites').click()
+        assert page.get_by_role('button', name='Reproducir: Prueba de reproducción sin audio').is_visible()
+        record('close releases media and favorite persists')
+        page.locator('#tab-library').click()
+        page.locator('#local-file').set_input_files(str(DEMO))
+        frame = play(page)
+        assert page.locator('#video').evaluate("(v)=>v.currentSrc.startsWith('blob:')")
+        assert page.locator('#desc').inner_text().startswith('Archivo local.')
+        page.locator('#back').click()
+        assert not page.locator('#video').evaluate("(v)=>v.hasAttribute('src')")
+        record('local file playback without upload', frame)
+        page.locator('#direct-url').fill('https://www.youtube.com/watch?v=ML123456789')
+        page.locator('#direct-rights').check()
+        page.locator('#direct-open').click()
+        assert 'fuente original' in page.locator('#source-message').inner_text()
+        assert page.locator('#player-view').is_hidden()
+        record('video-sharing page is not resolved as direct media')
+        page.locator('#direct-url').fill('https://media.example.invalid/demo.mp4')
+        page.locator('#direct-open').click()
+        frame = play(page)
+        assert page.locator('#dl-btn').is_hidden()
+        record('authorized direct media playback', frame)
+        page.locator('#back').click()
+        page.locator('#direct-url').fill('https://media.example.invalid/broken.mp4')
+        page.locator('#direct-open').click()
+        page.locator('#retry').wait_for(state='visible', timeout=15000)
+        assert 'fuente' in page.locator('#player-status').inner_text().lower() or 'archivo' in page.locator('#player-status').inner_text().lower()
+        page.locator('#back').click()
+        record('diagnostic error and retry shown')
+        page.locator('#search').fill('prueba')
+        page.locator('#search-btn').click()
+        button = page.get_by_role('button', name='Abrir en YouTube: Resultado simulado')
+        button.wait_for()
+        with page.expect_popup() as popup_info:
+            button.click()
+        popup = popup_info.value
+        popup.wait_for_url('https://www.youtube.com/watch?v=ML123456789')
+        popup.close()
+        assert page.locator('#player-view').is_hidden()
+        record('search results open source link only')
+        assert not unexpected, unexpected
+        browser.close()
+    print(json.dumps({'checks':checks, 'passed': all(x['result']=='pass' for x in checks)}, ensure_ascii=False))
+finally:
+    httpd.shutdown()
