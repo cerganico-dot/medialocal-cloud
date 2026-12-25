@@ -1,0 +1,71 @@
+name: MediaLocal iOS native WebKit lab
+on:
+  push:
+    branches: [lab/ios-webkit-shell-20261225]
+    paths:
+      - 'ios-lab/**'
+      - '.github/workflows/ios-webkit-lab.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  native-ios:
+    runs-on: macos-15
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Prepare project and existing silent synthetic video
+        run: |
+          set -euo pipefail
+          xcodebuild -version
+          if ! command -v xcodegen >/dev/null; then
+            brew install xcodegen
+          fi
+          xcodegen --version
+          test -s demo/medialocal-test.mp4
+          cp demo/medialocal-test.mp4 ios-lab/WebResources/demo.mp4
+          cd ios-lab
+          xcodegen generate
+      - name: Choose and boot an available iPhone simulator
+        run: |
+          set -euo pipefail
+          xcrun simctl list devices available -j > "$RUNNER_TEMP/ios-devices.json"
+          DEVICE="$(python3 -c 'import json,sys; d=json.load(open(sys.argv[1]))["devices"]; print(next(x["udid"] for rt,items in sorted(d.items(),reverse=True) if ".iOS-" in rt for x in items if x["name"].startswith("iPhone") and x["isAvailable"]))' "$RUNNER_TEMP/ios-devices.json")"
+          echo "DEVICE=$DEVICE" >> "$GITHUB_ENV"
+          xcrun simctl boot "$DEVICE" || true
+          xcrun simctl bootstatus "$DEVICE" -b
+      - name: Run local iOS UI tests and loopback privacy control
+        run: |
+          set -euo pipefail
+          python3 ios-lab/privacy_fixture.py > "$RUNNER_TEMP/ios-fixture.jsonl" 2>&1 &
+          SERVER_PID=$!
+          trap 'kill "$SERVER_PID" 2>/dev/null || true' EXIT
+          for attempt in 1 2 3 4 5; do
+            if curl -fsS http://127.0.0.1:18555/?mode=health >/dev/null; then break; fi
+            sleep 1
+          done
+          xcodebuild -project ios-lab/MediaLocalIOSLab.xcodeproj -scheme MediaLocalIOSLab -destination "platform=iOS Simulator,id=$DEVICE" -derivedDataPath "$RUNNER_TEMP/ios-build" -resultBundlePath "$RUNNER_TEMP/ios-tests.xcresult" -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO test 2>&1 | tee "$RUNNER_TEMP/ios-test.log"
+          python3 - "$RUNNER_TEMP/ios-fixture.jsonl" <<'PY'
+          import json,sys
+          rows=[json.loads(x) for x in open(sys.argv[1]) if x.strip()]
+          got={(x["path"],x["mode"]) for x in rows}
+          assert ("/allowed.svg","control") in got
+          assert ("/tracker.svg","control") in got
+          assert ("/allowed.svg","blocked") in got
+          assert ("/tracker.svg","blocked") not in got
+          print("PASS: native WKContentRuleList filtered only our own synthetic fixture")
+          PY
+          APP="$RUNNER_TEMP/ios-build/Build/Products/Debug-iphonesimulator/MediaLocalIOSLab.app"
+          test -d "$APP"
+          ditto -c -k --keepParent "$APP" "$RUNNER_TEMP/MediaLocalIOSLab-simulator-only.zip"
+      - name: Preserve test logs and unsigned simulator app
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: medialocal-ios-lab
+          retention-days: 7
+          if-no-files-found: warn
+          path: |
+            ${{ runner.temp }}/ios-test.log
+            ${{ runner.temp }}/ios-fixture.jsonl
+            ${{ runner.temp }}/MediaLocalIOSLab-simulator-only.zip
