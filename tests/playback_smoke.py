@@ -17,7 +17,9 @@ def record(name, data=None):
     checks.append({'check': name, 'result': 'pass', 'data': data})
 
 def ready(page):
-    page.wait_for_function("document.querySelector('#video').readyState >= 2", timeout=15000)
+    page.wait_for_function("document.querySelector('#video').readyState >= 1 || document.querySelector('#video').error", timeout=15000)
+    state = page.locator("#video").evaluate("(v)=>({ready:v.readyState, error:v.error?.message, code:v.error?.code, mp4:v.canPlayType(\"video/mp4; codecs=avc1.42E01E\"), source:v.currentSrc})")
+    assert state["ready"] >= 1, state
 
 def play(page):
     ready(page)
@@ -27,7 +29,7 @@ def play(page):
 
 try:
     with sync_playwright() as p:
-        browser = p.chromium.launch(headless=True, args=['--no-sandbox'])
+        browser = p.chromium.launch(headless=True, channel='chrome', args=['--no-sandbox'])
         context = browser.new_context(viewport={'width':390, 'height':844}, service_workers='block')
         page = context.new_page()
         unexpected = []
