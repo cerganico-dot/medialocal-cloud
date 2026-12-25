@@ -1,0 +1,17 @@
+# MediaLocal: laboratorio Android nativo (GeckoView)
+ 
+**Prototipo independiente, no reemplaza v10.** Brave Android es un navegador completo basado en Chromium, no un SDK público embebible documentado: [Brave Core](https://github.com/brave/brave-core/blob/master/README.md), [Brave Browser](https://github.com/brave/brave-browser). Android WebView es un componente pequeño del sistema, pero no hereda Brave Shields ([Android](https://developer.android.com/develop/ui/views/layout/webapps/embed-web-content-in-app)). GeckoView es una biblioteca embebible con motor de Firefox real, no Brave, y protección general contra rastreo documentada ([Mozilla](https://mozilla.github.io/geckoview/consumer/docs/geckoview-quick-start.html), [ETP](https://mozilla.github.io/geckoview/javadoc/mozilla-central/org/mozilla/geckoview/ContentBlocking.Settings.Builder.html)).
+
+## Qué implementa
+- Aplicación separada com.medialocal.nativebrowser para Android 8/API 26+.
+- Barra nativa con Inicio MediaLocal v10, Web de video, Atrás, búsqueda web y dirección HTTPS. La búsqueda abre la página web normal de resultados dentro del mismo GeckoView. Los enlaces solicitados por el usuario con target=_blank se abren en la misma sesión; no se lanza otra app. Si se abre un resultado de la biblioteca original mediante su enlace oficial, queda dentro del navegador nativo. El flujo de tarjeta/iframe original no se modifica.
+- ETP general de Gecko (protección contra rastreadores), no Brave Shields, no scripts/filtros dirigidos a sitios, ni bloqueador de anuncios garantizado; tampoco simula otro cliente. No extrae, descarga, intercepta ni retransmite medios.
+- Reproduce los sitios con sus propios controles y restricciones, nunca fuerza autoplay. El usuario debe utilizar únicamente contenido autorizado; el ensayo local es video sintético mudo.
+- Protocolo HTTPS, nada de Javascript bridge, no permisos de cámara/micrófono, sin apertura automática de apps externas ni ventanas emergentes sin acción del usuario. El modo prueba permite solo HTTP al fixture local del emulador; el modo release no lo permite.
+- Sin credenciales, sin servidor nuevo, sin pagar. No se ha verificado reproducción real o anuncios de YouTube, inicio de sesión, DRM, Android físico, iOS o servicio desde la aplicación cerrada. No garantiza sustituir Premium.
+- El motor GeckoView tiene MPL-2.0 y dependencias con licencias propias; este laboratorio no es distribución comercial ni una release firmada. Para cualquier publicación posterior: conservar todos los avisos originales, obtener el código fuente correspondiente (Mozilla release exacta) y revisar licencias y seguridad, no redistribuir dependencias sin sus avisos.
+
+## Compilar
+El workflow consulta únicamente los metadatos Maven oficiales de Mozilla para fijar una versión estable concreta; guarda la versión y SHA-256 del APK en el artifact. Usar Java 17, SDK 36 y Gradle 8.13. Desde android-native: gradle -PgeckoviewVersion=<versión> :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest.
+ 
+El ensayo en el emulador usa fixture local con clip de 2 segundos generado por FFmpeg sin audio, verifica reproducción decodificada y fin de clip, enlace en misma ventana, retorno y navegación desde barra nativa. No consulta ni reproduce contenido externo de YouTube durante el test. Un APK debug es solo para evaluación propia: antes de instalar voluntariamente, comprobar el SHA-256 del artifact y no entregar credenciales. No se publica en Google Play.
