@@ -12,6 +12,6 @@
 - El motor GeckoView tiene MPL-2.0 y dependencias con licencias propias; este laboratorio no es distribución comercial ni una release firmada. Para cualquier publicación posterior: conservar todos los avisos originales, obtener el código fuente correspondiente (Mozilla release exacta) y revisar licencias y seguridad, no redistribuir dependencias sin sus avisos.
 
 ## Compilar
-El workflow consulta únicamente los metadatos Maven oficiales de Mozilla para fijar una versión estable concreta; guarda la versión y SHA-256 del APK en el artifact. Usar Java 17, SDK 37 y Gradle 9.4.1. Desde android-native: gradle -PgeckoviewVersion=<versión> :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest.
+El workflow consulta únicamente los metadatos Maven oficiales de Mozilla para fijar una versión estable concreta; guarda la versión y SHA-256 del APK en el artifact. Usar Java 17, SDK 37.2 y Gradle 9.6.0. Desde android-native: gradle -PgeckoviewVersion=<versión> :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest.
  
 El ensayo en el emulador usa fixture local con clip de 2 segundos generado por FFmpeg sin audio, verifica reproducción decodificada y fin de clip, enlace en misma ventana, retorno y navegación desde barra nativa. No consulta ni reproduce contenido externo de YouTube durante el test. Un APK debug es solo para evaluación propia: antes de instalar voluntariamente, comprobar el SHA-256 del artifact y no entregar credenciales. No se publica en Google Play.
