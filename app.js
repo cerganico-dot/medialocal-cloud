@@ -2,12 +2,14 @@
 const $ = (sel) => document.querySelector(sel);
 const media = [{ id: 'demo-silencioso', title: 'Prueba de reproducción sin audio', desc: 'Patrón visual original generado para MediaLocal; no contiene audio. Se sirve desde esta misma página.', src: 'demo/medialocal-test.mp4', type: 'mp4', poster: 'demo/poster.svg', duration: '0:06', downloadable: true }, { id: 'demo-hls-silencioso', title: 'Prueba HLS sin audio', desc: 'Patrón visual propio de 6 segundos, dividido en tres segmentos. No contiene audio ni se conecta a YouTube.', src: 'demo/hls/test.m3u8', type: 'hls', poster: 'demo/poster.svg', duration: '0:06', downloadable: false }];
 const FAV_KEY = 'medialocal_favorites';
+const FAV_META_KEY = 'medialocal_favorite_videos_v1';
 const headerStatus = $('#status'), grid = $('#grid'), empty = $('#empty'), count = $('#library-count');
 const searchInput = $('#search'), libraryView = $('#library-view'), playerView = $('#player-view');
 const video = $('#video'), playerStatus = $('#player-status'), playBtn = $('#play-toggle'), retryBtn = $('#retry');
 const title = $('#title'), desc = $('#desc'), favBtn = $('#fav-btn'), dlBtn = $('#dl-btn');
 let favorites = new Set(loadFavorites()), currentItem = null, hls = null, hlsPromise, loadId = 0, searchId = 0, searchController;
-let view = 'library', searchItems = null, localUrl = null, terminalFailure = false;
+let view = 'library', searchItems = null, searchLabel = '', localUrl = null, terminalFailure = false, browseScrollY = 0;
+let favoriteVideos = loadFavoriteVideos();
 let currentYoutube = null;
 const youtubeView = $('#youtube-view'), youtubeFrame = $('#youtube-frame');
 
@@ -15,41 +17,84 @@ function loadFavorites() {
   try { const value = JSON.parse(localStorage.getItem(FAV_KEY) || '[]'); return Array.isArray(value) ? value : []; }
   catch { return []; }
 }
-function saveFavorites() { try { localStorage.setItem(FAV_KEY, JSON.stringify([...favorites])); } catch {} }
-function toggleFavorite(id) { if (favorites.has(id)) favorites.delete(id); else favorites.add(id); saveFavorites(); updateFav(); render(); }
+function loadFavoriteVideos() {
+  try {
+    const rows = JSON.parse(localStorage.getItem(FAV_META_KEY) || '[]');
+    const result = new Map();
+    if (!Array.isArray(rows)) return result;
+    for (const row of rows) {
+      const item = searchItem(row); if (item && favorites.has(item.id)) result.set(item.id, item);
+    }
+    return result;
+  } catch { return new Map(); }
+}
+function saveFavorites() {
+  try {
+    localStorage.setItem(FAV_KEY, JSON.stringify([...favorites]));
+    localStorage.setItem(FAV_META_KEY, JSON.stringify([...favoriteVideos.values()].map(item => ({videoId:item.id,title:item.title,author:item.author,thumbnailUrl:item.poster,duration:item.duration,liveNow:item.live}))));
+  } catch {}
+}
+function toggleFavorite(id, item) {
+  if (!id) return;
+  if (favorites.has(id)) { favorites.delete(id); favoriteVideos.delete(id); }
+  else { favorites.add(id); if (item?.source) favoriteVideos.set(id,item); }
+  saveFavorites(); updateFav(); render();
+  if (currentYoutube) renderYoutubeRelated();
+}
+function favoriteState(button,id) {
+  const active = !!id && favorites.has(id);
+  button.textContent = active ? '★ Favorito' : '☆ Favorito';
+  button.setAttribute('aria-pressed',String(active));
+}
 function updateFav() {
   favBtn.hidden = !currentItem || !currentItem.id || !media.some(x => x.id === currentItem.id);
-  favBtn.textContent = currentItem && favorites.has(currentItem.id) ? '★ Favorito' : '☆ Favorito';
+  favoriteState(favBtn,currentItem?.id);
+  favoriteState($('#youtube-fav'),currentYoutube?.id);
 }
 function updateConnection() { headerStatus.textContent = navigator.onLine === false ? 'Sin conexión' : 'Online'; }
 window.addEventListener('online', updateConnection);
 window.addEventListener('offline', updateConnection);
 updateConnection();
 
+function channelInitial(item) {
+  return [...String(item.author || 'MediaLocal').trim()][0]?.toUpperCase() || 'M';
+}
+function favoriteItems() {
+  return [...media.filter(m => favorites.has(m.id)), ...[...favoriteVideos.values()].filter(m => favorites.has(m.id))];
+}
 function render() {
-  const items = view === 'favorites' ? media.filter(m => favorites.has(m.id)) : searchItems ?? media;
+  const isFav = view === 'favorites', isSearch = !isFav && searchItems !== null;
+  const items = isFav ? favoriteItems() : searchItems ?? media;
+  $('#library-heading').textContent = isFav ? 'Favoritos' : isSearch ? 'Resultados de búsqueda' : 'Tu biblioteca';
+  $('#library-context').textContent = isFav ? 'Videos que guardaste para ver más tarde.' : isSearch ? 'Resultados para “' + searchLabel + '”' : 'Buscá videos por título o canal, o reproducí tus propios archivos.';
+  $('#source-panel').hidden = isFav || isSearch;
   grid.replaceChildren();
   empty.hidden = items.length > 0;
-  count.textContent = items.length + (view === 'favorites' ? ' favoritos' : searchItems !== null ? ' resultados' : ' videos');
+  empty.textContent = isFav ? 'Todavía no guardaste videos. Tocá la estrella de un video para agregarlo.' : isSearch ? 'No encontramos videos para esta búsqueda.' : 'No hay videos en esta vista.';
+  count.textContent = items.length + (isFav ? ' favoritos' : isSearch ? ' resultados' : ' videos');
   items.forEach(item => {
     const card = $('#item-tpl').content.cloneNode(true);
     const button = card.querySelector('.card-open'), img = card.querySelector('.thumb'), mark = card.querySelector('.fav-mark');
-    if (item.poster) img.src = item.poster; else img.hidden = true;
+    if (item.poster) { img.src = item.poster; img.addEventListener('error', () => { img.hidden=true; }, {once:true}); } else img.hidden = true;
     img.alt = '';
-    card.querySelector('.type-badge').textContent = item.source ? 'YOUTUBE · VER AQUÍ' : item.type.toUpperCase();
+    card.querySelector('.type-badge').textContent = item.source ? 'YouTube' : item.type.toUpperCase();
+    const duration = card.querySelector('.duration-badge');
+    duration.hidden = !item.duration && !item.live;
+    duration.textContent = item.live ? 'EN VIVO' : item.duration || '';
+    duration.classList.toggle('live',!!item.live);
+    card.querySelector('.channel-avatar').textContent = channelInitial(item);
     card.querySelector('.card-title').textContent = item.title;
-    card.querySelector('.card-meta').textContent = item.source ? item.author + ' · Reproductor integrado' : item.duration;
+    card.querySelector('.card-meta').textContent = item.source ? item.author : 'MediaLocal · Archivo propio';
     button.setAttribute('aria-label', item.source ? 'Ver aquí: ' + item.title : 'Reproducir: ' + item.title);
     button.addEventListener('click', () => {
       if (item.source) openYoutube(item);
       else openPlayer(item);
     });
-    if (!item.source) {
-      mark.hidden = false;
-      mark.textContent = favorites.has(item.id) ? '★' : '☆';
-      mark.setAttribute('aria-label', favorites.has(item.id) ? 'Quitar favorito' : 'Agregar favorito');
-      mark.addEventListener('click', () => toggleFavorite(item.id));
-    }
+    mark.hidden = false;
+    mark.textContent = favorites.has(item.id) ? '★' : '☆';
+    mark.setAttribute('aria-label', (favorites.has(item.id) ? 'Quitar favorito: ' : 'Agregar favorito: ') + item.title);
+    mark.setAttribute('aria-pressed',String(favorites.has(item.id)));
+    mark.addEventListener('click', () => toggleFavorite(item.id,item));
     grid.append(card);
   });
 }
@@ -61,11 +106,56 @@ function setView(nextView) {
   $('#tab-favorites').setAttribute('aria-selected', String(view === 'favorites'));
   render();
 }
-$('#tab-library').addEventListener('click', () => setView('library'));
-$('#tab-favorites').addEventListener('click', () => setView('favorites'));
+$('#brand-home').addEventListener('click', () => { clearSearch(); window.scrollTo(0,0); });
+$('#tab-library').addEventListener('click', () => { setView('library'); window.scrollTo(0,0); });
+$('#tab-favorites').addEventListener('click', () => { setView('favorites'); window.scrollTo(0,0); });
+$('#nav-local').addEventListener('click', () => { clearSearch(); $('#source-panel').scrollIntoView({block:'start',behavior:'smooth'}); });
 
 function safeThumbnail(raw) {
   try { const u = new URL(raw); return u.protocol === 'https:' ? u.href : ''; } catch { return ''; }
+}
+function videoDuration(value) {
+  const seconds = Number(value);
+  if (!Number.isFinite(seconds) || seconds <= 0 || seconds > 604800) return '';
+  const n = Math.floor(seconds), m = Math.floor(n/60), sec = String(n%60).padStart(2,'0');
+  return m >= 60 ? Math.floor(m/60) + ':' + String(m%60).padStart(2,'0') + ':' + sec : m + ':' + sec;
+}
+function searchItem(v) {
+  const id = v?.videoId || v?.id;
+  if (!youtubeId(id)) return null;
+  const given = typeof v.duration === 'string' && /^\d{1,3}:\d{2}(:\d{2})?$/.test(v.duration) ? v.duration : '';
+  return {
+    id, title:String(v.title || 'Video de YouTube').slice(0,500), author:String(v.author || 'YouTube').slice(0,250),
+    source:youtubeLink(id), poster:safeThumbnail(v.videoThumbnails?.[0]?.url || v.thumbnailUrl),
+    duration:videoDuration(v.lengthSeconds || v.durationSeconds || v.duration) || given,
+    live:v.liveNow === true || v.isLive === true, type:'source'
+  };
+}
+function renderRelated(panel, items, currentId, open) {
+  const list = panel.querySelector('.related-list'); list.replaceChildren();
+  const others = items.filter(item => item.id !== currentId).slice(0,20);
+  panel.hidden = !others.length;
+  for (const item of others) {
+    const button = document.createElement('button'); button.type='button'; button.className='related-button';
+    button.setAttribute('aria-label','Ver otro video: ' + item.title);
+    const thumb = document.createElement('div'); thumb.className='related-thumb'; thumb.textContent='▶';
+    if (item.poster) { const img=document.createElement('img'); img.src=item.poster; img.alt=''; img.loading='lazy'; img.addEventListener('error',()=>{img.hidden=true;},{once:true}); thumb.append(img); }
+    if (item.duration || item.live) { const badge=document.createElement('span'); badge.className='duration-badge'+(item.live?' live':''); badge.textContent=item.live?'EN VIVO':item.duration; thumb.append(badge); }
+    const copy=document.createElement('div'); copy.style.minWidth='0';
+    const name=document.createElement('div'); name.className='related-title'; name.textContent=item.title;
+    const channel=document.createElement('div'); channel.className='related-channel'; channel.textContent=item.author || 'MediaLocal';
+    copy.append(name,channel); button.append(thumb,copy); button.addEventListener('click',()=>open(item)); list.append(button);
+  }
+}
+function renderYoutubeRelated() {
+  if (!currentYoutube) return;
+  const isFav = view === 'favorites';
+  $('#youtube-related-title').textContent = isFav ? 'También en tus favoritos' : 'Más de esta búsqueda';
+  renderRelated($('#youtube-related'),isFav ? favoriteItems().filter(x=>x.source) : searchItems || [],currentYoutube.id,openYoutube);
+}
+function rememberBrowsePosition() { if (!currentItem && !currentYoutube) browseScrollY = window.scrollY; }
+function restoreBrowsePosition(doFocus) {
+  if (doFocus) { window.scrollTo(0,browseScrollY); searchInput.focus({preventScroll:true}); }
 }
 function searchVideos(e) {
   e.preventDefault();
@@ -87,26 +177,20 @@ function searchVideos(e) {
     .then(data => {
       if (id !== searchId) return;
       const list = Array.isArray(data) ? data : (Array.isArray(data.videos) ? data.videos : []);
-      searchItems = list.filter(v => v && /^[A-Za-z0-9_-]{11}$/.test(v.videoId || v.id || '')).map(v => ({
-        id: v.videoId || v.id,
-        title: v.title || 'Video de YouTube',
-        author: v.author || 'YouTube',
-        source: 'https://www.youtube.com/watch?v=' + encodeURIComponent(v.videoId || v.id),
-        poster: safeThumbnail(v.videoThumbnails?.[0]?.url || v.thumbnailUrl),
-        type: 'source'
-      }));
+      searchItems = [...new Map(list.map(searchItem).filter(Boolean).map(item=>[item.id,item])).values()];
+      searchLabel = q;
       headerStatus.textContent = searchItems.length + ' resultados';
       render();
     })
     .catch(err => {
       if (id !== searchId) return;
       headerStatus.textContent = err.name === 'AbortError' ? 'Búsqueda sin respuesta. Reintentá.' : 'Error de búsqueda. Reintentá.';
-      searchItems = null;
+      searchItems = null; searchLabel = '';
       render();
     }).finally(() => { clearTimeout(timer); if (searchController === controller) searchController = null; });
 }
 function clearSearch() {
-  ++searchId; searchController?.abort(); searchController = null; searchItems = null;
+  ++searchId; searchController?.abort(); searchController = null; searchItems = null; searchLabel = '';
   searchInput.value = ''; setView('library'); updateConnection(); searchInput.focus();
 }
 $('#search-form').addEventListener('submit', searchVideos);
@@ -179,6 +263,7 @@ async function loadCurrent() {
   }
 }
 function openPlayer(item) {
+  rememberBrowsePosition();
   if (currentYoutube) closeYoutube(false);
   destroyPlayback();
   currentItem = item;
@@ -190,15 +275,17 @@ function openPlayer(item) {
   updateFav();
   libraryView.classList.add('hidden'); playerView.classList.remove('hidden');
   playBtn.textContent = '▶ Reproducir';
+  renderRelated($('#player-related'),media,item.id,openPlayer);
+  window.scrollTo(0,0);
   loadCurrent();
-  playBtn.focus();
+  playBtn.focus({preventScroll:true});
 }
 function closePlayer(doFocus = true) {
   currentItem = null;
   destroyPlayback();
   dlBtn.removeAttribute('href');
   playerView.classList.add('hidden'); libraryView.classList.remove('hidden');
-  if (doFocus) searchInput.focus();
+  restoreBrowsePosition(doFocus);
 }
 $('#back').addEventListener('click', () => closePlayer());
 favBtn.addEventListener('click', () => { if (currentItem?.id) toggleFavorite(currentItem.id); });
@@ -275,15 +362,22 @@ function youtubeLink(id, embed = false) {
 function clearYoutubeFrame() {
   youtubeFrame.replaceChildren();
   youtubeFrame.hidden = true;
+  $('#youtube-placeholder').hidden = false;
 }
 function openYoutube(item) {
   const id = youtubeId(item?.id);
   if (!id) return;
+  rememberBrowsePosition();
   if (currentItem) closePlayer(false);
   if (currentYoutube) closeYoutube(false);
-  currentYoutube = { id, title: String(item.title || 'Video de YouTube'), author: String(item.author || 'YouTube') };
+  currentYoutube = { ...item, id, title: String(item.title || 'Video de YouTube'), author: String(item.author || 'YouTube') };
   $('#youtube-title').textContent = currentYoutube.title;
   $('#youtube-description').textContent = currentYoutube.author;
+  $('#youtube-avatar').textContent = channelInitial(currentYoutube);
+  $('#youtube-duration').textContent = currentYoutube.live ? 'En vivo' : (currentYoutube.duration || '');
+  const poster = $('#youtube-poster'); poster.hidden = !currentYoutube.poster;
+  if (currentYoutube.poster) poster.src=currentYoutube.poster; else poster.removeAttribute('src');
+  updateFav();
   $('#youtube-source').href = youtubeLink(id);
   $('#youtube-rights').checked = false;
   $('#youtube-load').disabled = true;
@@ -291,7 +385,8 @@ function openYoutube(item) {
   $('#youtube-status').textContent = 'El reproductor es de YouTube. Puede mostrar anuncios.';
   clearYoutubeFrame();
   libraryView.classList.add('hidden'); youtubeView.classList.remove('hidden');
-  $('#youtube-back').focus();
+  renderYoutubeRelated(); window.scrollTo(0,0);
+  $('#youtube-back').focus({preventScroll:true});
 }
 function closeYoutube(doFocus = true) {
   currentYoutube = null;
@@ -300,13 +395,16 @@ function closeYoutube(doFocus = true) {
   $('#youtube-rights').checked = false;
   $('#youtube-load').disabled = true;
   youtubeView.classList.add('hidden'); libraryView.classList.remove('hidden');
-  if (doFocus) searchInput.focus();
+  $('#youtube-poster').removeAttribute('src'); $('#youtube-poster').hidden=true;
+  restoreBrowsePosition(doFocus);
 }
 $('#youtube-back').addEventListener('click', () => closeYoutube());
+$('#youtube-fav').addEventListener('click', () => { if (currentYoutube) toggleFavorite(currentYoutube.id,currentYoutube); });
+$('#youtube-poster').addEventListener('error',e=>{e.currentTarget.hidden=true;});
 $('#youtube-rights').addEventListener('change', e => {
   const allowed = !!currentYoutube && !!e.target.checked;
   $('#youtube-load').disabled = !allowed;
-  if (!allowed) clearYoutubeFrame();
+  if (!allowed) { clearYoutubeFrame(); $('#youtube-load').textContent='Mostrar reproductor'; }
 });
 $('#youtube-load').addEventListener('click', () => {
   if (!currentYoutube || !$('#youtube-rights').checked) return;
@@ -319,6 +417,7 @@ $('#youtube-load').addEventListener('click', () => {
   iframe.referrerPolicy = 'strict-origin-when-cross-origin';
   youtubeFrame.append(iframe);
   youtubeFrame.hidden = false;
+  $('#youtube-placeholder').hidden = true;
   $('#youtube-load').textContent = 'Volver a cargar reproductor';
   $('#youtube-status').textContent = 'Usá los controles del reproductor. Si el video no se puede insertar, abrilo en YouTube. Puede mostrar anuncios.';
 });

@@ -3,92 +3,124 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#2b2b2b">
-  <title>MediaLocal PWA</title>
-  <link rel="stylesheet" href="styles.css?v=8">
+  <meta name="theme-color" content="#101112">
+  <title>MediaLocal · Videos</title>
+  <link rel="stylesheet" href="styles.css?v=9">
   <link rel="manifest" href="manifest.json">
 </head>
 <body>
   <header class="app-header">
-    <div class="brand">MediaLocal</div>
-    <form id="search-form" class="search-wrap">
-      <input type="search" id="search" aria-label="Buscar en YouTube" placeholder="Buscar en YouTube…" autocomplete="off">
-      <button id="search-btn" class="icon-btn" aria-label="Buscar" type="submit">🔍</button>
-      <button id="clear-search" class="icon-btn" aria-label="Limpiar búsqueda" type="button">×</button>
+    <button class="brand" id="brand-home" type="button" aria-label="MediaLocal, volver al inicio">
+      <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 28 28" fill="none"><path d="M8 5.5a2 2 0 0 0-3 1.73v13.54a2 2 0 0 0 3 1.73l12-6.77a2 2 0 0 0 0-3.46L8 5.5Z" fill="currentColor"/><path d="M22 7v14" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg></span>
+      <span>Media<span class="brand-accent">Local</span></span>
+    </button>
+    <form id="search-form" class="search-wrap" role="search">
+      <div class="search-field">
+        <input type="search" id="search" aria-label="Buscar en YouTube" placeholder="Buscar videos…" autocomplete="off">
+        <button id="clear-search" class="icon-btn clear-btn" aria-label="Limpiar búsqueda" type="button">×</button>
+      </div>
+      <button id="search-btn" class="icon-btn search-btn" aria-label="Buscar" type="submit"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.7" stroke="currentColor" stroke-width="2"/><path d="m16 16 4.1 4.1" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
     </form>
-    <div class="status" id="status" role="status">Online</div>
+    <div class="status" id="status" role="status" title="Estado de conexión">Online</div>
   </header>
-  <nav class="tabs" role="tablist" aria-label="Vistas">
-    <button role="tab" id="tab-library" aria-selected="true">Biblioteca</button>
-    <button role="tab" id="tab-favorites" aria-selected="false">Favoritos</button>
-  </nav>
-  <main>
-    <section id="library-view" aria-label="Biblioteca">
-      <div class="toolbar">
-        <input id="endpoint" type="hidden" value="https://medialocal-search.onrender.com">
-        <small>La búsqueda de YouTube permite abrir el reproductor oficial dentro de MediaLocal. Puede mostrar anuncios. El reproductor propio admite archivos o fuentes directas autorizadas.</small>
-        <span class="count" id="library-count">0</span>
-      </div>
-      <section class="source-panel" aria-label="Reproducción propia">
-        <h2>Reproducir tus videos</h2>
-        <label class="source-file" for="local-file">Abrir archivo de video <input id="local-file" type="file" accept="video/*,.mp4,.webm,.m4v,.mov"></label>
-        <p class="source-note">El archivo se reproduce en tu navegador y no se sube a ningún servidor.</p>
-        <form id="direct-form">
-          <label for="direct-url">URL HTTPS directa de un video autorizado</label>
-          <div class="source-row">
-            <input id="direct-url" type="url" placeholder="https://…/video.mp4" required autocomplete="off">
-            <select id="direct-type" aria-label="Formato"><option value="mp4">MP4/M4V</option><option value="webm">WebM</option><option value="hls">HLS (.m3u8)</option></select>
+  <div class="app-shell">
+    <nav class="tabs" role="tablist" aria-label="Vistas">
+      <button role="tab" id="tab-library" aria-selected="true" type="button"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m3 10 9-7 9 7v10h-6v-6H9v6H3V10Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg><span>Inicio</span></button>
+      <button role="tab" id="tab-favorites" aria-selected="false" type="button"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2L12 17.3 6.4 20.2 7.5 14 3 9.6l6.2-.9L12 3Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg><span>Favoritos</span></button>
+      <button id="nav-local" type="button"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2" stroke="currentColor" stroke-width="1.8"/><path d="m10 9 5 3-5 3V9Z" fill="currentColor"/></svg><span>Mis videos</span></button>
+      <div class="nav-foot">Tu espacio de video.<br>Reproducción oficial de YouTube o medios propios y autorizados.</div>
+    </nav>
+    <main id="main-content">
+      <section id="library-view" aria-label="Biblioteca">
+        <div class="toolbar">
+          <input id="endpoint" type="hidden" value="https://medialocal-search.onrender.com">
+          <div><p class="eyebrow">MEDIALOCAL / VIDEOS</p><h1 id="library-heading">Tu biblioteca</h1><p id="library-context">Buscá videos por título o canal, o reproducí tus propios archivos.</p></div>
+          <span class="count" id="library-count">0</span>
+        </div>
+        <div id="grid" class="grid" aria-label="Videos"></div>
+        <p id="empty" class="empty" hidden>No hay videos en esta vista.</p>
+        <section id="source-panel" class="source-panel" aria-label="Reproducción propia">
+          <div class="source-head"><div><p class="eyebrow">REPRODUCTOR PROPIO</p><h2>Mis videos</h2><p class="source-note">Reproducí archivos locales o una fuente directa autorizada.</p></div><div class="source-icon" aria-hidden="true">▸</div></div>
+          <div class="source-options">
+            <div class="source-option">
+              <label class="source-file" for="local-file">Abrir archivo de video <input id="local-file" type="file" accept="video/*,.mp4,.webm,.m4v,.mov"></label>
+              <p class="source-note">El archivo se reproduce en tu navegador y no se sube a ningún servidor.</p>
+            </div>
+            <form id="direct-form" class="source-option">
+              <label for="direct-url">URL HTTPS directa de un video autorizado</label>
+              <div class="source-row">
+                <input id="direct-url" type="url" placeholder="https://…/video.mp4" required autocomplete="off">
+                <select id="direct-type" aria-label="Formato"><option value="mp4">MP4/M4V</option><option value="webm">WebM</option><option value="hls">HLS (.m3u8)</option></select>
+              </div>
+              <label class="attest"><input type="checkbox" id="direct-rights" required> Es mi contenido o tengo autorización para reproducirlo directamente.</label>
+              <button id="direct-open" class="source-button" type="submit">Abrir video</button>
+              <p id="source-message" class="source-note" role="status"></p>
+            </form>
           </div>
-          <label class="attest"><input type="checkbox" id="direct-rights" required> Es mi contenido o tengo autorización para reproducirlo directamente.</label>
-          <button id="direct-open" class="source-button" type="submit">Abrir video</button>
-          <p id="source-message" class="source-note" role="status"></p>
-        </form>
+        </section>
       </section>
-      <div id="grid" class="grid"></div>
-      <p id="empty" class="empty" hidden>No hay videos en esta vista.</p>
-    </section>
-    <section id="player-view" class="hidden" aria-label="Reproductor">
-      <button id="back" class="back">← Biblioteca</button>
-      <div class="player-wrap">
-        <video id="video" controls playsinline preload="metadata"></video>
-      </div>
-      <div class="meta">
-        <h1 id="title"></h1>
-        <p id="desc"></p>
-        <p id="player-status" class="notice" role="status" aria-live="polite"></p>
-        <div class="actions">
-          <button id="play-toggle" class="fav-btn" type="button">▶ Reproducir</button>
-          <button id="retry" class="fav-btn" type="button" hidden>Reintentar</button>
-          <button id="fav-btn" class="fav-btn" type="button">☆ Favorito</button>
-          <a id="dl-btn" class="dl-btn" download>Guardar archivo</a>
+      <section id="player-view" class="hidden watch-view" aria-label="Reproductor">
+        <button id="back" class="back" type="button">← Volver a biblioteca</button>
+        <div class="watch-layout">
+          <div class="watch-main">
+            <div class="player-wrap"><video id="video" controls playsinline preload="metadata"></video></div>
+            <div class="meta">
+              <p class="eyebrow">REPRODUCTOR PROPIO</p>
+              <h1 id="title"></h1>
+              <p id="desc"></p>
+              <p id="player-status" class="notice" role="status" aria-live="polite"></p>
+              <div class="actions">
+                <button id="play-toggle" class="source-button" type="button">▶ Reproducir</button>
+                <button id="retry" class="fav-btn" type="button" hidden>Reintentar</button>
+                <button id="fav-btn" class="fav-btn" type="button">☆ Favorito</button>
+                <a id="dl-btn" class="dl-btn" download>Guardar archivo</a>
+              </div>
+            </div>
+          </div>
+          <aside class="related" id="player-related" aria-label="Más videos" hidden><h2>Más videos de tu biblioteca</h2><div class="related-list"></div></aside>
         </div>
-      </div>
-    </section>
-    <section id="youtube-view" class="hidden" aria-label="Reproductor integrado de YouTube">
-      <button id="youtube-back" class="back" type="button">← Biblioteca</button>
-      <div class="meta">
-        <h1 id="youtube-title"></h1>
-        <p id="youtube-description"></p>
-        <p id="youtube-status" role="status" aria-live="polite"></p>
-        <label class="attest"><input id="youtube-rights" type="checkbox"> Confirmo que puedo reproducir este video y que no incluye música protegida.</label>
-        <div class="actions">
-          <button id="youtube-load" class="source-button" type="button" disabled>Mostrar reproductor</button>
-          <a id="youtube-source" class="dl-btn" target="_blank" rel="noopener noreferrer">Abrir en YouTube ↗</a>
+      </section>
+      <section id="youtube-view" class="hidden watch-view" aria-label="Reproductor integrado de YouTube">
+        <button id="youtube-back" class="back" type="button">← Volver a resultados</button>
+        <div class="watch-layout">
+          <div class="watch-main">
+            <div class="youtube-stage">
+              <div id="youtube-placeholder" class="youtube-placeholder">
+                <img id="youtube-poster" class="watch-poster" alt="" hidden>
+                <div class="youtube-placeholder-content">
+                  <span class="stage-icon" aria-hidden="true">▶</span>
+                  <strong>Reproductor de YouTube</strong>
+                  <span>Elegí Mostrar reproductor para continuar.</span>
+                </div>
+              </div>
+              <div id="youtube-frame" class="youtube-frame" hidden></div>
+            </div>
+            <div class="meta">
+              <h1 id="youtube-title"></h1>
+              <div class="channel-row"><span id="youtube-avatar" class="channel-avatar" aria-hidden="true">Y</span><div><p id="youtube-description" class="channel-name"></p><p class="source-note" id="youtube-duration"></p></div></div>
+              <div class="actions"><button id="youtube-fav" class="fav-btn" type="button">☆ Favorito</button><a id="youtube-source" class="dl-btn" target="_blank" rel="noopener noreferrer">Abrir en YouTube ↗</a></div>
+              <div class="consent-panel">
+                <p id="youtube-status" role="status" aria-live="polite"></p>
+                <label class="attest"><input id="youtube-rights" type="checkbox"> Confirmo que puedo reproducir este video y que no incluye música protegida.</label>
+                <button id="youtube-load" class="source-button" type="button" disabled>Mostrar reproductor</button>
+                <p class="source-note">Modo de privacidad mejorada: YouTube conserva sus controles, anuncios y restricciones de inserción. MediaLocal no descarga el video ni modifica el reproductor.</p>
+              </div>
+            </div>
+          </div>
+          <aside class="related" id="youtube-related" aria-label="Más videos de la búsqueda" hidden><h2 id="youtube-related-title">Más de esta búsqueda</h2><div class="related-list"></div></aside>
         </div>
-      </div>
-      <div id="youtube-frame" class="youtube-frame" hidden></div>
-      <p class="source-note">Modo de privacidad mejorada: YouTube se conecta al seleccionar Mostrar reproductor y conserva sus controles, anuncios y restricciones de inserción. Esta página no descarga el video ni modifica el reproductor.</p>
-    </section>
-  </main>
+      </section>
+    </main>
+  </div>
   <template id="item-tpl">
     <article class="card">
       <button class="card-open" type="button">
-        <div class="thumb-wrap"><img class="thumb" alt="" loading="lazy"><div class="type-badge"></div></div>
-        <div class="card-body"><h3 class="card-title"></h3><p class="card-meta"></p></div>
+        <div class="thumb-wrap"><img class="thumb" alt="" loading="lazy"><div class="type-badge"></div><span class="duration-badge" hidden></span></div>
+        <div class="card-body"><span class="channel-avatar" aria-hidden="true"></span><div class="card-copy"><h3 class="card-title"></h3><p class="card-meta"></p></div></div>
       </button>
       <button class="fav-mark" type="button" hidden>☆</button>
     </article>
   </template>
-  <script src="app.js?v=8" defer></script>
+  <script src="app.js?v=9" defer></script>
 </body>
 </html>

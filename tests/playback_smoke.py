@@ -62,7 +62,7 @@ try:
             if request.url.startswith(url):
                 return route.continue_()
             if request.url.startswith('https://medialocal-search.onrender.com/api/v1/search'):
-                return route.fulfill(json=[{'videoId':'ML123456789', 'title':'Resultado simulado', 'author':'Canal de prueba'}, {'videoId':'../bad?url=x', 'title':'Inválido'}, {'videoId':'https://example.invalid', 'title':'Inválido'}], headers={'Access-Control-Allow-Origin':'*'})
+                return route.fulfill(json=[{'videoId':'ML123456789', 'title':'Resultado simulado', 'author':'Canal de prueba', 'lengthSeconds':365}, {'videoId':'ML987654321', 'title':'Segundo resultado real de la búsqueda simulada', 'author':'Otro canal', 'lengthSeconds':125}, {'videoId':'../bad?url=x', 'title':'Inválido'}, {'videoId':'https://example.invalid', 'title':'Inválido'}], headers={'Access-Control-Allow-Origin':'*'})
             if request.url == 'https://media.example.invalid/demo.mp4':
                 data = DEMO.read_bytes()
                 match = re.fullmatch(r'bytes=(\d+)-(\d*)', request.headers.get('range',''))
@@ -129,14 +129,24 @@ try:
         page.locator('#search-btn').click()
         button = page.get_by_role('button', name='Ver aquí: Resultado simulado')
         button.wait_for()
-        assert page.locator('.card').count() == 1 and not embed_requests
+        assert page.locator('.card').count() == 2 and not embed_requests
+        assert page.locator('#library-heading').inner_text() == 'Resultados de búsqueda'
+        assert page.locator('#library-context').inner_text().endswith('“prueba”')
+        assert page.locator('#source-panel').is_hidden()
+        assert page.locator('.card').first.locator('.duration-badge').inner_text() == '6:05'
+        card_thumb = page.locator('.card .thumb-wrap').first.bounding_box()
+        assert card_thumb and abs(card_thumb['width']/card_thumb['height']-16/9)<.03, card_thumb
         button.click()
         assert page.locator('#youtube-view').is_visible()
         assert page.locator('#youtube-load').is_disabled()
         assert page.locator('#youtube-frame iframe').count() == 0 and not embed_requests
         assert 'anuncios' in page.locator('#youtube-status').inner_text()
         assert page.locator('#player-view').is_hidden()
-        record('search IDs validated, embed not contacted until explicit consent')
+        assert page.locator('#youtube-related').is_visible()
+        assert page.locator('#youtube-related .related-button').count() == 1
+        assert page.locator('#youtube-related .related-title').inner_text() == 'Segundo resultado real de la búsqueda simulada'
+        assert page.locator('#youtube-related .related-channel').inner_text() == 'Otro canal'
+        record('search IDs validated, actual-query related list, embed not contacted until explicit consent')
         page.locator('#youtube-rights').check()
         page.locator('#youtube-load').click()
         iframe=page.locator('#youtube-frame iframe')
@@ -148,6 +158,13 @@ try:
         assert iframe.get_attribute('title')=='Reproductor de YouTube: Resultado simulado'
         box = iframe.bounding_box()
         assert box and box['width'] >= 200 and box['height'] >= 200 and page.evaluate("document.documentElement.scrollWidth <= innerWidth"), box
+        page.set_viewport_size({'width':1440,'height':900})
+        desktop_frame = iframe.bounding_box()
+        desktop_related = page.locator('#youtube-related').bounding_box()
+        desktop_nav = page.locator('.tabs').bounding_box()
+        assert desktop_frame and desktop_related and desktop_nav and desktop_frame['width'] >= 400, desktop_frame
+        assert desktop_nav['x'] < desktop_frame['x'] < desktop_related['x'] and desktop_related['x'] >= desktop_frame['x']+desktop_frame['width']-2, (desktop_nav,desktop_frame,desktop_related)
+        record('desktop layout: sidebar, main player and same-search videos', {'playerWidth':desktop_frame['width'],'relatedWidth':desktop_related['width']})
         page.set_viewport_size({'width':320,'height':700})
         box = iframe.bounding_box()
         assert box and box['width'] >= 200 and box['height'] >= 200 and page.evaluate("document.documentElement.scrollWidth <= innerWidth"), box
@@ -162,9 +179,24 @@ try:
         page.locator('#youtube-rights').check()
         page.locator('#youtube-load').click()
         page.frame_locator('#youtube-frame iframe').get_by_text('Fixture local de reproductor; no contenido externo').wait_for()
+        page.locator('#youtube-related .related-button').click()
+        assert page.locator('#youtube-title').inner_text() == 'Segundo resultado real de la búsqueda simulada'
+        assert page.locator('#youtube-frame iframe').count() == 0
+        assert page.locator('#youtube-load').is_disabled()
+        assert page.locator('#youtube-rights').is_checked() is False
+        assert page.locator('#youtube-related .related-button').count() == 1
+        page.locator('#youtube-fav').click()
+        assert page.locator('#youtube-fav').get_attribute('aria-pressed') == 'true'
         page.locator('#youtube-back').click()
         assert page.locator('#youtube-frame iframe').count() == 0 and page.locator('#youtube-view').is_hidden()
         assert button.is_visible()
+        page.locator('#tab-favorites').click()
+        saved = page.get_by_role('button', name='Ver aquí: Segundo resultado real de la búsqueda simulada')
+        assert saved.is_visible()
+        page.reload()
+        page.locator('#tab-favorites').click()
+        assert saved.is_visible()
+        record('related navigation resets consent, YouTube metadata favorite persists after reload')
         page.locator('#clear-search').click()
         page.get_by_role('button', name='Reproducir: Prueba de reproducción sin audio').click()
         frame=play(page)
