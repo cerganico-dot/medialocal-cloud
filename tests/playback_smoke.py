@@ -15,6 +15,7 @@ checks = []
 
 def record(name, data=None):
     checks.append({'check': name, 'result': 'pass', 'data': data})
+    print(json.dumps(checks[-1], ensure_ascii=False), flush=True)
 
 def ready(page):
     page.wait_for_function("document.querySelector('#video').readyState >= 1 || document.querySelector('#video').error", timeout=15000)

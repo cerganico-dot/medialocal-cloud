@@ -12,7 +12,7 @@ Biblioteca PWA en [GitHub Pages](https://cerganico-dot.github.io/medialocal-clou
 
 El patrón sintético se generó con FFmpeg:
 ```sh
-ffmpeg -f lavfi -i 'testsrc=size=160x90:rate=12:duration=6' -an -c:v libx264 -preset veryfast -crf 30 -pix_fmt yuv420p -profile:v baseline -g 24 -movflags empty_moov+frag_keyframe+default_base_moof -f mp4 demo/medialocal-test.mp4
+ffmpeg -f lavfi -i 'testsrc=size=160x90:rate=12:duration=6' -an -c:v libx264 -preset veryfast -crf 30 -pix_fmt yuv420p -profile:v baseline -g 24 -movflags +faststart -f mp4 demo/medialocal-test.mp4
 ```
 
 Las pruebas `tests/playback_smoke.py` sirven la aplicación con HTTP local y usan Chromium real: MP4 servido, pausa y búsqueda temporal, archivo local, fuente directa autorizada simulada, rechazo de páginas de video, fallos y flujo del buscador con metadatos simulados. No se descargan videos de terceros en CI.
