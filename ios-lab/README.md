@@ -1,0 +1,25 @@
+# MediaLocal iOS native WebKit laboratory (25 December 2026)
+
+This isolated prototype uses Apple's built-in WKWebView, not Brave or a Brave Shields SDK. It keeps a native toolbar and an embedded web view within the same app. The bundled local demo and navigation are safe to test offline. A deliberate native button opens the existing MediaLocal site in the same WebKit view, which has not been externally verified on a physical iPhone. The lab does not extract, proxy, download, manipulate ads, bypass platform restrictions or reproduce protected media. The website data store is nonpersistent; navigation accepts HTTPS and bundle-local pages, and blocks arbitrary custom schemes. No remote video is loaded by CI.
+
+## Why WebKit rather than an embedded Brave copy?
+
+- [Apple WKWebView](https://developer.apple.com/documentation/webkit/wkwebview) is the native configurable web renderer for embedding web content. Its normal navigation and inline playback obey platform and site restrictions.
+- [BrowserEngineKit](https://developer.apple.com/documentation/BrowserEngineKit) links alternative-engine entitlements to [EU](https://developer.apple.com/support/alternative-browser-engines/) and [Japan](https://developer.apple.com/support/alternative-browser-engines-jp/), not Argentina. For non-browser apps embedding alternative engines Apple requires ownership of the engine. Do not assume Chromium or Brave can simply be shipped into an Argentine iPhone app.
+- [Brave iOS development guide](https://github.com/brave/brave-browser/wiki/iOS-Development-Environment) describes compiling BraveCore/Chromium and Swift components, not a general embeddable Shields SDK. [Brave's blocking policy](https://github.com/brave/brave-browser/wiki/Blocking-goals-and-policy) explicitly describes iOS constraints. Our app does not contain Brave's code or content filtering.
+- [Apple design guidance](https://developer.apple.com/design/human-interface-guidelines/web-views) recommends WKWebView for presenting website content in an app context and not using it to build a full browser.
+
+## Build and test
+
+On a Mac with Xcode and XcodeGen, from repository root:
+
+```sh
+cp demo/medialocal-test.mp4 ios-lab/WebResources/demo.mp4
+cd ios-lab
+xcodegen generate
+xcodebuild -project MediaLocalIOSLab.xcodeproj -scheme MediaLocalIOSLab -sdk iphonesimulator CODE_SIGNING_ALLOWED=NO build
+```
+
+The dedicated public GitHub workflow attempts to compile and run the local demo and navigation UITest on a simulator. A simulator product is not a physical-device IPA. Check the workflow result before claiming the test passed.
+
+For a real iPhone, [Apple's account overview](https://developer.apple.com/help/account/basics/about-your-developer-account) distinguishes free Personal Team local development (Mac/Xcode, Apple Account owned by user, Xcode provisioning, IDs/profiles expire after 7 days) from paid Developer Program membership for distribution/TestFlight. No credentials or membership are requested or used here. A native installable app for the user's phone is not yet delivered. No guarantee that arbitrary online videos play, or that any are ad-free.
