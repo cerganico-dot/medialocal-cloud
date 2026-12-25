@@ -12,12 +12,17 @@ targets:
       - path: WebResources
         type: folder
         buildPhase: resources
+    info:
+      path: Info.plist
+      properties:
+        CFBundleDisplayName: MediaLocal Lab
+        UILaunchScreen: {}
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: net.medialocal.ioslab
-        GENERATE_INFOPLIST_FILE: YES
-        INFOPLIST_KEY_UILaunchScreen_Generation: YES
-        INFOPLIST_KEY_CFBundleDisplayName: MediaLocal Lab
+        GENERATE_INFOPLIST_FILE: NO
         SWIFT_VERSION: "5.0"
   MediaLocalIOSLabUITests:
     type: bundle.ui-testing
