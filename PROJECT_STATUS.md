@@ -1,5 +1,5 @@
 # Estado coordinado — MediaLocal
-Actualizado 25/12/2026, 18:02 ART. Web PWA y prototipos nativos experimentales.
+Actualizado 25/12/2026, 18:11 ART. Web PWA y prototipos nativos experimentales.
 
 ## Confirmado
 - [PWA v10](https://cerganico-dot.github.io/medialocal-cloud/?v=10) búsqueda, favoritos, diseño móvil/desktop, reproductor integrado oficial al seleccionar tarjeta, listo para Play. [CI 18/18](https://github.com/cerganico-dot/medialocal-cloud/actions/runs/51817631168). YouTube conserva anuncios y restricciones.
@@ -9,8 +9,8 @@ Actualizado 25/12/2026, 18:02 ART. Web PWA y prototipos nativos experimentales.
 
 ## Prototipos dentro de la app
 - Requisito: navegar y reproducir dentro de MediaLocal, sin redirigir a otra app. No se modifica v10 hasta verificar.
-- [Android GeckoView](https://github.com/cerganico-dot/medialocal-cloud/tree/lab/android-geckoview-20261225): motor Mozilla embebido, barra y navegación interna. APK compilado, prueba emulador pendiente; no es Brave/Shields.
-- [iOS WKWebView](https://github.com/cerganico-dot/medialocal-cloud/tree/lab/ios-webkit-shell-20261225/ios-lab): código aislado y [CI simulador en cola](https://github.com/cerganico-dot/medialocal-cloud/actions/runs/51846082903). Argentina: ruta WebKit nativa, no motor Brave/Blink embebible verificado; firma de iPhone pendiente.
+- [Android GeckoView](https://github.com/cerganico-dot/medialocal-cloud/tree/lab/android-geckoview-20261225): motor Mozilla embebido, barra y navegación interna. APK ARM64 debug compilado, 5 unitarias y prueba en emulador Android 35 aprobadas (clip sintético mudo, navegación interna). [CI](https://github.com/cerganico-dot/medialocal-cloud/actions/runs/51847724073), [artifact](https://github.com/cerganico-dot/medialocal-cloud/actions/runs/51847724073/artifacts/17871754073), [informe](https://github.com/cerganico-dot/medialocal-cloud/blob/lab/android-geckoview-20261225/lab/evidence/android-native-gecko-qualification-20261225.md). No es Brave/Shields; YouTube y publicidad no verificados.
+- [iOS WKWebView](https://github.com/cerganico-dot/medialocal-cloud/tree/lab/ios-webkit-shell-20261225/ios-lab): código aislado y [primer CI simulador cancelado antes de empezar](https://github.com/cerganico-dot/medialocal-cloud/actions/runs/51846082903), sin evidencia de compilación; se evalúa un único intento alternativo gratuito. Argentina: ruta WebKit nativa, no motor Brave/Blink embebible verificado; firma de iPhone pendiente.
 - Pruebas sólo con archivos autorizados o sintéticos silenciosos, no extracción/proxy de YouTube ni descarga de material protegido. Bloqueo de contenido general, no prometer reproducción sin anuncios. Especificar claramente qué se comprobó y qué falta.
 
 Leer estado y evidencia antes de duplicar implementación; sin gastos ni servicios nuevos.
