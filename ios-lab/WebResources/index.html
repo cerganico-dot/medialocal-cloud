@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>MediaLocal iOS lab</title>
+<style>body{font:18px system-ui,sans-serif;background:#101112;color:white;margin:24px}button,a{display:inline-block;color:#102220;background:#80d9cb;border:0;border-radius:8px;padding:12px;margin:8px 0}video{width:100%;background:#000}p{line-height:1.45}a{text-decoration:none}</style></head>
+<body><h1>MediaLocal iOS lab</h1><p>Motor WebKit integrado. Prueba de contenido visual sintético propio, sin audio ni acceso externo.</p>
+<video id="localVideo" src="demo.mp4" playsinline preload="metadata" muted controls></video>
+<div><button id="start">Iniciar demo</button></div>
+<p id="progress" role="status" aria-live="polite">Demo pendiente</p>
+<a href="second.html">Abrir página local</a>
+<script>
+const video = document.getElementById("localVideo"), progress = document.getElementById("progress");
+document.getElementById("start").addEventListener("click", async () => {
+  try { await video.play(); } catch (e) { progress.textContent = "Demo error"; }
+});
+video.addEventListener("timeupdate", () => {
+  if (video.currentTime >= 0.5) progress.textContent = "Demo OK";
+});
+video.addEventListener("error", () => progress.textContent = "Demo error");
+</script></body></html>
