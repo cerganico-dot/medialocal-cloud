@@ -5,11 +5,11 @@ if (!gecko || !(gecko ==~ /[0-9]+\.[0-9]+\.[0-9]+/)) {
 }
 android {
     namespace 'com.medialocal.nativebrowser'
-    compileSdk 36
+    compileSdk 37
     defaultConfig {
         applicationId 'com.medialocal.nativebrowser'
         minSdk 26
-        targetSdk 35
+        targetSdk 34
         versionCode 1
         versionName '0.1-prototype'
         testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
