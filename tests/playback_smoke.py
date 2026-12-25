@@ -78,7 +78,7 @@ try:
             return route.abort()
         context.route('**/*', route_all)
         page.goto(url)
-        assert page.locator('.card').count() == 1
+        assert page.locator('.card').count() == 2
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), 'mobile width overflow'
         record('mobile layout', {'width':390})
         page.get_by_role('button', name='Reproducir: Prueba de reproducción sin audio').click()

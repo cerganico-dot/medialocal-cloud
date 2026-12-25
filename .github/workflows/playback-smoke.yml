@@ -26,3 +26,5 @@ jobs:
       - run: pip install playwright==1.51.0
       - run: google-chrome --version
       - run: python tests/playback_smoke.py
+      - run: npm install --ignore-scripts --no-audit --no-fund --no-save --prefix /tmp/medialocal-hls-ci hls.js@1.6.13
+      - run: HLS_JS=/tmp/medialocal-hls-ci/node_modules/hls.js/dist/hls.min.js python tests/hls_smoke.py

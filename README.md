@@ -16,3 +16,13 @@ ffmpeg -f lavfi -i 'testsrc=size=160x90:rate=12:duration=6' -an -c:v libx264 -pr
 ```
 
 Las pruebas `tests/playback_smoke.py` sirven la aplicación con HTTP local y usan Chromium real: MP4 servido, pausa y búsqueda temporal, archivo local, fuente directa autorizada simulada, rechazo de páginas de video, fallos y flujo del buscador con metadatos simulados. No se descargan videos de terceros en CI.
+
+## HLS v7
+
+La tarjeta **Prueba HLS sin audio** utiliza tres segmentos MPEG-TS H.264 de dos segundos, generados con FFmpeg a partir de un patrón visual sintético, con PTS inicial 0, 2 y 4 s; no hay contenido externo. Para repetir cada segmento, reemplazá `COLOR` (red/green/blue) y `OFFSET` (0/2/4):
+
+```sh
+ffmpeg -v error -f lavfi -i 'testsrc2=size=160x90:rate=12:duration=2' -vf 'drawbox=x=0:y=0:w=160:h=8:color=COLOR:t=fill' -an -c:v libx264 -threads 1 -preset veryfast -crf 35 -pix_fmt yuv420p -profile:v baseline -g 24 -keyint_min 24 -sc_threshold 0 -bf 0 -output_ts_offset OFFSET -mpegts_copyts 1 -f mpegts segment.ts
+```
+
+Se usa HLS nativo si el navegador lo admite; en Chrome se carga HLS.js 1.6.13. Las pruebas de navegador móvil emulado `tests/hls_smoke.py` usan el paquete HLS.js real, reproducen el demo y los segmentos, comprueban controles, recuperación tras fallo temporal de segmento y el botón Reintentar tras fallo del manifiesto; cualquier URL externa de contenido queda interceptada por el test. El servidor de una fuente directa tiene que admitir CORS si el navegador utiliza HLS.js. La compatibilidad con Safari/iOS y transmisiones HLS en vivo requiere validación por separado.

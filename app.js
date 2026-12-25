@@ -1,13 +1,13 @@
 'use strict';
 const $ = (sel) => document.querySelector(sel);
-const media = [{ id: 'demo-silencioso', title: 'Prueba de reproducción sin audio', desc: 'Patrón visual original generado para MediaLocal; no contiene audio. Se sirve desde esta misma página.', src: 'demo/medialocal-test.mp4', type: 'mp4', poster: 'demo/poster.svg', duration: '0:06', downloadable: true }];
+const media = [{ id: 'demo-silencioso', title: 'Prueba de reproducción sin audio', desc: 'Patrón visual original generado para MediaLocal; no contiene audio. Se sirve desde esta misma página.', src: 'demo/medialocal-test.mp4', type: 'mp4', poster: 'demo/poster.svg', duration: '0:06', downloadable: true }, { id: 'demo-hls-silencioso', title: 'Prueba HLS sin audio', desc: 'Patrón visual propio de 6 segundos, dividido en tres segmentos. No contiene audio ni se conecta a YouTube.', src: 'demo/hls/test.m3u8', type: 'hls', poster: 'demo/poster.svg', duration: '0:06', downloadable: false }];
 const FAV_KEY = 'medialocal_favorites';
 const headerStatus = $('#status'), grid = $('#grid'), empty = $('#empty'), count = $('#library-count');
 const searchInput = $('#search'), libraryView = $('#library-view'), playerView = $('#player-view');
 const video = $('#video'), playerStatus = $('#player-status'), playBtn = $('#play-toggle'), retryBtn = $('#retry');
 const title = $('#title'), desc = $('#desc'), favBtn = $('#fav-btn'), dlBtn = $('#dl-btn');
 let favorites = new Set(loadFavorites()), currentItem = null, hls = null, hlsPromise, loadId = 0, searchId = 0, searchController;
-let view = 'library', searchItems = null, localUrl = null;
+let view = 'library', searchItems = null, localUrl = null, terminalFailure = false;
 
 function loadFavorites() {
   try { const value = JSON.parse(localStorage.getItem(FAV_KEY) || '[]'); return Array.isArray(value) ? value : []; }
@@ -110,6 +110,7 @@ $('#search-form').addEventListener('submit', searchVideos);
 $('#clear-search').addEventListener('click', clearSearch);
 
 function mediaMessage(message, canRetry = false) { playerStatus.textContent = message; retryBtn.hidden = !canRetry; }
+function mediaFailure(message) { terminalFailure = true; playBtn.disabled = true; mediaMessage(message, true); }
 function destroyPlayback(keepLocal = false) {
   ++loadId;
   if (hls) { hls.destroy(); hls = null; }
@@ -124,8 +125,9 @@ function getHls() {
     hlsPromise = new Promise((resolve, reject) => {
       const script = document.createElement('script');
       script.src = 'https://cdn.jsdelivr.net/npm/hls.js@1.6.13/dist/hls.min.js';
-      script.onload = () => window.Hls ? resolve(window.Hls) : reject(new Error('HLS no disponible'));
-      script.onerror = () => { script.remove(); reject(new Error('HLS no disponible')); };
+      const timer = setTimeout(() => { script.remove(); reject(new Error('Tiempo de espera HLS')); }, 12000);
+      script.onload = () => { clearTimeout(timer); if (window.Hls) resolve(window.Hls); else { script.remove(); reject(new Error('HLS no disponible')); } };
+      script.onerror = () => { clearTimeout(timer); script.remove(); reject(new Error('HLS no disponible')); };
       document.head.append(script);
     }).catch(error => { hlsPromise = null; throw error; });
   }
@@ -136,20 +138,37 @@ async function loadCurrent() {
   destroyPlayback(true);
   const id = loadId, item = currentItem;
   video.poster = item.poster || '';
+  terminalFailure = false;
+  playBtn.disabled = true;
   mediaMessage('Cargando video…');
   if (item.type === 'hls' && !video.canPlayType('application/vnd.apple.mpegurl')) {
     try {
       const Hls = await getHls();
       if (id !== loadId) return;
       if (!Hls.isSupported()) throw new Error('HLS no compatible');
-      hls = new Hls();
-      hls.on(Hls.Events.ERROR, (_, info) => {
-        if (id === loadId && info.fatal) mediaMessage('No se pudo abrir HLS. Verificá permisos, URL y conexión.', true);
+      const instance = new Hls();
+      hls = instance;
+      let mediaRecoveries = 0;
+      instance.on(Hls.Events.ERROR, (_, info) => {
+        if (id !== loadId || terminalFailure) return;
+        if (!info.fatal) {
+          if (info.type === Hls.ErrorTypes.NETWORK_ERROR) mediaMessage('Reconectando HLS…');
+          return;
+        }
+        if (info.type === Hls.ErrorTypes.MEDIA_ERROR && mediaRecoveries++ === 0) {
+          mediaMessage('Recuperando video HLS…');
+          instance.recoverMediaError();
+          return;
+        }
+        mediaFailure('No se pudo abrir HLS. Verificá permisos, URL, conexión y CORS del servidor. Podés reintentar.');
+        instance.stopLoad();
       });
-      hls.attachMedia(video);
-      hls.loadSource(item.src);
+      instance.once(Hls.Events.MEDIA_ATTACHED, () => {
+        if (id === loadId && hls === instance) instance.loadSource(item.src);
+      });
+      instance.attachMedia(video);
     } catch {
-      if (id === loadId) mediaMessage('Tu navegador no admite HLS o no pudo cargar el soporte. Probá un MP4 autorizado.', true);
+      if (id === loadId) mediaFailure('Tu navegador no admite HLS o no pudo cargar el soporte. Probá un MP4 autorizado o reintentá.');
     }
   } else {
     video.src = item.src;
@@ -190,15 +209,16 @@ playBtn.addEventListener('click', async () => {
     if (currentItem && id === loadId) mediaMessage('No se pudo reproducir. Revisá formato o conexión; también podés reintentar.', true);
   }
 });
-video.addEventListener('loadedmetadata', () => { if (currentItem) mediaMessage('Video listo.'); });
-video.addEventListener('playing', () => { if (currentItem) { mediaMessage('Reproduciendo'); playBtn.textContent = '❚❚ Pausar'; } });
-video.addEventListener('pause', () => { playBtn.textContent = '▶ Reproducir'; if (currentItem && !video.ended && video.readyState >= 1 && !video.error) mediaMessage('Pausado'); });
+video.addEventListener('loadedmetadata', () => { if (currentItem && !terminalFailure) { playBtn.disabled = false; mediaMessage('Video listo.'); } });
+video.addEventListener('playing', () => { if (currentItem && !terminalFailure) { playBtn.disabled = false; mediaMessage('Reproduciendo'); playBtn.textContent = '❚❚ Pausar'; } });
+video.addEventListener('pause', () => { playBtn.textContent = '▶ Reproducir'; if (currentItem && !terminalFailure && !video.ended && video.readyState >= 1 && !video.error) mediaMessage('Pausado'); });
 video.addEventListener('ended', () => { if (currentItem) { mediaMessage('Video finalizado.'); playBtn.textContent = '▶ Reproducir'; } });
-video.addEventListener('waiting', () => { if (currentItem && !video.paused) mediaMessage('Cargando video…'); });
+video.addEventListener('waiting', () => { if (currentItem && !terminalFailure && !video.paused) mediaMessage('Cargando video…'); });
 video.addEventListener('error', () => {
-  if (!currentItem || !video.error) return;
+  if (!currentItem || terminalFailure || !video.error) return;
+  if (currentItem.type === 'hls' && hls) return; // HLS.js handles MediaSource recovery itself
   const errors = { 1: 'Reproducción interrumpida.', 2: 'No se pudo acceder al archivo.', 3: 'Error al decodificar el video.', 4: 'Formato o fuente no compatible.' };
-  mediaMessage((errors[video.error.code] || 'Error de reproducción.') + ' Revisá la fuente y el formato.', true);
+  mediaFailure((errors[video.error.code] || 'Error de reproducción.') + ' Revisá la fuente y el formato.');
 });
 
 $('#local-file').addEventListener('change', e => {
