@@ -69,8 +69,37 @@ final class BrowserController: UIViewController, WKNavigationDelegate, WKUIDeleg
             stack.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor),
             toolbar.heightAnchor.constraint(equalToConstant: 44)
         ])
+        #if targetEnvironment(simulator)
+        if ProcessInfo.processInfo.arguments.contains("--privacy-smoke") {
+            loadPrivacyFixture(block: true)
+        } else if ProcessInfo.processInfo.arguments.contains("--privacy-control") {
+            loadPrivacyFixture(block: false)
+        } else {
+            goHome()
+        }
+        #else
         goHome()
+        #endif
     }
+    #if targetEnvironment(simulator)
+    private func loadPrivacyFixture(block: Bool) {
+        let address = URL(string: "http://localhost:18555/?mode=" + (block ? "blocked" : "control"))!
+        let start = { [weak self] in self?.webView.load(URLRequest(url: address)) }
+        guard block else { _ = start(); return }
+        // Deliberately narrow, self-owned local fixture; no external sites or media.
+        let rules = #"[{"trigger":{"url-filter":"^http://localhost:18555/tracker[.]svg","resource-type":["image"]},"action":{"type":"block"}}]"#
+        WKContentRuleListStore.default().compileContentRuleList(forIdentifier: "medialocal-local-fixture", encodedContentRuleList: rules) { [weak self] list, error in
+            DispatchQueue.main.async {
+                guard let self = self, error == nil, let list = list else {
+                    self?.status.text = "Error de reglas de prueba"
+                    return
+                }
+                self.webView.configuration.userContentController.add(list)
+                _ = start()
+            }
+        }
+    }
+    #endif
     @objc private func goBack() { if webView.canGoBack { webView.goBack() } }
     @objc private func goHome() {
         let entry = resources.appendingPathComponent("index.html")
@@ -84,8 +113,13 @@ final class BrowserController: UIViewController, WKNavigationDelegate, WKUIDeleg
     private func allowed(_ url: URL?) -> Bool {
         guard let url = url else { return false }
         if url.scheme?.lowercased() == "https" { return true }
+        #if targetEnvironment(simulator)
+        if url.scheme == "http" && url.host == "localhost" && url.port == 18555 &&
+            (ProcessInfo.processInfo.arguments.contains("--privacy-smoke") ||
+             ProcessInfo.processInfo.arguments.contains("--privacy-control")) { return true }
+        #endif
         if url.isFileURL {
-            return url.standardizedFileURL.path.hasPrefix(resources.standardizedFileURL.path + "/")
+            return url.standardizedFileURL.path.hasPrefix((resources.standardizedFileURL.path as NSString).standardizingPath + "/")
         }
         return url.absoluteString == "about:blank"
     }
