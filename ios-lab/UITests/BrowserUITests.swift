@@ -20,4 +20,14 @@ final class BrowserUITests: XCTestCase {
         back.tap()
         XCTAssertTrue(start.waitForExistence(timeout: 15), app.debugDescription)
     }
+    func testPrivacyFixtureControlAndRuleList() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["--privacy-control"]
+        app.launch()
+        XCTAssertTrue(app.webViews.staticTexts["Privacidad: permitido y marcador cargaron"].waitForExistence(timeout: 30), app.debugDescription)
+        app.terminate()
+        app.launchArguments = ["--privacy-smoke"]
+        app.launch()
+        XCTAssertTrue(app.webViews.staticTexts["Privacidad: permitido sí, marcador bloqueado"].waitForExistence(timeout: 30), app.debugDescription)
+    }
 }
