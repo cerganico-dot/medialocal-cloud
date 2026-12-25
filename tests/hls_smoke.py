@@ -76,9 +76,9 @@ try:
         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
         page.get_by_role('button',name='Reproducir: Prueba HLS sin audio').click()
         st=play(page)
-        assert page.evaluate('window.Hls?.version')=='1.6.13'
+        mode = page.evaluate("window.Hls?.version ? 'HLS.js '+window.Hls.version : 'native '+document.querySelector('#video').canPlayType('application/vnd.apple.mpegurl')")
         assert all(reqs[url+'demo/hls/segment'+str(n)+'.ts']>=1 for n in range(3)),reqs
-        record('mobile-emulated Chrome: HLS.js decoded all three hosted segments',st)
+        record('mobile-emulated Chrome: default browser selected path decoded all three hosted segments',{'mode':mode,'playback':st})
         page.locator('#play-toggle').click()
         assert state(page)['paused']
         page.locator('#video').evaluate('(v)=>v.currentTime=1.2')
@@ -87,6 +87,24 @@ try:
         page.locator('#back').click()
         assert page.locator('#video').evaluate("(v)=>v.paused && !v.hasAttribute('src')")
         record('paused, sought backwards, returned to library and released HLS')
+        context.close()
+        # Exercise MSE fallback even on Chrome versions with native HLS. Override only
+        # the HLS capability query; video rendering, MSE, fetch, decode are real.
+        context = browser.new_context(viewport={'width':390,'height':844},is_mobile=True,has_touch=True,service_workers='block')
+        context.add_init_script("""const native=HTMLMediaElement.prototype.canPlayType;
+          HTMLMediaElement.prototype.canPlayType=function(type){
+            if (/mpegurl/i.test(type)) return '';
+            return native.call(this,type);
+          };""")
+        context.route('**/*',route_all)
+        page=context.new_page()
+        page.goto(url)
+        page.get_by_role('button',name='Reproducir: Prueba HLS sin audio').click()
+        st=play(page)
+        version=page.evaluate('window.Hls?.version')
+        assert version=='1.6.13' and reqs[CDN]>=1, (version,reqs)
+        record('HLS.js 1.6.13 real MSE playback of all hosted segments',st)
+        page.locator('#back').click()
         direct(page,'test.m3u8')
         st=play(page)
         assert failed and reqs[ORIGIN+'segment1.ts']>=2,reqs
@@ -103,6 +121,6 @@ try:
         record('unavailable HLS manifest shows retry and recovers after restoration',st)
         assert not unexpected, unexpected
         browser.close()
-    print(json.dumps({'checks':checks,'passed':len(checks)==4,'requests':dict(reqs)},ensure_ascii=False))
+    print(json.dumps({'checks':checks,'passed':len(checks)==5,'requests':dict(reqs)},ensure_ascii=False))
 finally:
     httpd.shutdown()
