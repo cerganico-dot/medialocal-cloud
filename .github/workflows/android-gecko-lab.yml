@@ -47,7 +47,7 @@ jobs:
           sdkmanager "platforms;android-37.2" "build-tools;37.0.0"
           cd android-native
           gradle --no-daemon -PgeckoviewVersion="$GECKO_VERSION" :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest
-          sha256sum app/build/outputs/apk/debug/app-debug.apk | tee apk-sha256.txt
+          sha256sum app/build/outputs/apk/debug/*.apk | tee apk-sha256.txt
       - name: Archive debug APK and unit results
         uses: actions/upload-artifact@v4
         with:
@@ -62,6 +62,8 @@ jobs:
       - name: Generate 2-second local silent test media
         shell: bash
         run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg
           ffmpeg -hide_banner -loglevel error -f lavfi -i 'testsrc2=size=320x180:rate=25' -t 2 -an -c:v libvpx -pix_fmt yuv420p -y android-native/fixture/clip.webm
           ffprobe -v error -show_entries stream=codec_type,codec_name -of json android-native/fixture/clip.webm
       - name: Enable KVM access for native emulator
