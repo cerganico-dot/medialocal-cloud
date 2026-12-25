@@ -73,7 +73,7 @@ try:
                 return route.fulfill(body=data[start:end+1], status=206 if match else 200, content_type='video/mp4', headers=headers)
             if request.url == 'https://media.example.invalid/broken.mp4':
                 return route.abort()
-            if request.url.startswith('https://www.youtube-nocookie.com/embed/ML123456789?'):
+            if any(request.url.startswith('https://www.youtube-nocookie.com/embed/'+video_id+'?') for video_id in ('ML123456789','ML987654321')):
                 embed_requests.append(request.url)
                 return route.fulfill(body='<html><body>Fixture local de reproductor; no contenido externo</body></html>', content_type='text/html')
             if request.url.startswith('https://www.youtube.com/watch?v=ML123456789'):
@@ -107,6 +107,12 @@ try:
         page.locator('#back').click()
         assert not page.locator('#video').evaluate("(v)=>v.hasAttribute('src')")
         record('local file playback without upload', frame)
+        page.locator('#direct-url').fill('https://media.example.invalid/demo.mp4')
+        assert not page.locator('#direct-rights').is_checked()
+        page.locator('#direct-open').click()
+        assert page.locator('#player-view').is_hidden()
+        assert page.locator('#direct-rights').evaluate("(e)=>!e.validity.valid")
+        record('direct-media authorization still required')
         page.locator('#direct-url').fill('https://www.youtube.com/watch?v=ML123456789')
         page.locator('#direct-rights').check()
         page.locator('#direct-open').click()
@@ -138,17 +144,16 @@ try:
         assert card_thumb and abs(card_thumb['width']/card_thumb['height']-16/9)<.03, card_thumb
         button.click()
         assert page.locator('#youtube-view').is_visible()
-        assert page.locator('#youtube-load').is_disabled()
-        assert page.locator('#youtube-frame iframe').count() == 0 and not embed_requests
+        assert page.locator('#youtube-load').count() == 0
+        assert page.locator('#youtube-rights').count() == 0
+        assert page.locator('#youtube-frame iframe').count() == 1
         assert 'anuncios' in page.locator('#youtube-status').inner_text()
         assert page.locator('#player-view').is_hidden()
         assert page.locator('#youtube-related').is_visible()
         assert page.locator('#youtube-related .related-button').count() == 1
         assert page.locator('#youtube-related .related-title').inner_text() == 'Segundo resultado real de la búsqueda simulada'
         assert page.locator('#youtube-related .related-channel').inner_text() == 'Otro canal'
-        record('search IDs validated, actual-query related list, embed not contacted until explicit consent')
-        page.locator('#youtube-rights').check()
-        page.locator('#youtube-load').click()
+        record('search IDs validated, actual-query related list, no extra confirmation control')
         iframe=page.locator('#youtube-frame iframe')
         iframe.wait_for(state='visible')
         page.frame_locator('#youtube-frame iframe').get_by_text('Fixture local de reproductor; no contenido externo').wait_for()
@@ -168,22 +173,18 @@ try:
         page.set_viewport_size({'width':320,'height':700})
         box = iframe.bounding_box()
         assert box and box['width'] >= 200 and box['height'] >= 200 and page.evaluate("document.documentElement.scrollWidth <= innerWidth"), box
-        record('privacy-enhanced origin, non-autoplay and responsive iframe navigation (mocked)', {'width':box['width'],'height':box['height']})
+        record('one-click card opens official player, privacy-enhanced origin, no autoplay and responsive iframe (mocked)', {'width':box['width'],'height':box['height']})
         with page.expect_popup() as popup_info:
             page.locator('#youtube-source').click()
         popup = popup_info.value
         popup.wait_for_url('https://www.youtube.com/watch?v=ML123456789')
         popup.close()
-        page.locator('#youtube-rights').uncheck()
-        assert page.locator('#youtube-frame iframe').count() == 0
-        page.locator('#youtube-rights').check()
-        page.locator('#youtube-load').click()
-        page.frame_locator('#youtube-frame iframe').get_by_text('Fixture local de reproductor; no contenido externo').wait_for()
         page.locator('#youtube-related .related-button').click()
         assert page.locator('#youtube-title').inner_text() == 'Segundo resultado real de la búsqueda simulada'
-        assert page.locator('#youtube-frame iframe').count() == 0
-        assert page.locator('#youtube-load').is_disabled()
-        assert page.locator('#youtube-rights').is_checked() is False
+        page.frame_locator('#youtube-frame iframe').get_by_text('Fixture local de reproductor; no contenido externo').wait_for()
+        assert page.locator('#youtube-frame iframe').count() == 1
+        assert page.locator('#youtube-frame iframe').get_attribute('src') == 'https://www.youtube-nocookie.com/embed/ML987654321?playsinline=1&controls=1&autoplay=0&enablejsapi=0'
+        assert len(embed_requests) == 2, embed_requests
         assert page.locator('#youtube-related .related-button').count() == 1
         page.locator('#youtube-fav').click()
         assert page.locator('#youtube-fav').get_attribute('aria-pressed') == 'true'
@@ -196,13 +197,14 @@ try:
         page.reload()
         page.locator('#tab-favorites').click()
         assert saved.is_visible()
-        record('related navigation resets consent, YouTube metadata favorite persists after reload')
+        assert page.locator('#youtube-frame iframe').count() == 0
+        record('related navigation replaces player, YouTube metadata favorite persists after reload')
         page.locator('#clear-search').click()
         page.get_by_role('button', name='Reproducir: Prueba de reproducción sin audio').click()
         frame=play(page)
         assert frame['width']==160 and frame['height']==90
         page.locator('#back').click()
-        record('source fallback, iframe cleared on withdrawal/back, own player still works')
+        record('source fallback, iframe cleared on back, own player still works')
         assert not unexpected, unexpected
         browser.close()
     print(json.dumps({'checks':checks, 'passed': all(x['result']=='pass' for x in checks)}, ensure_ascii=False))

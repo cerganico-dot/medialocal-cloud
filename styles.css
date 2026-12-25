@@ -95,11 +95,6 @@ main{min-width:0;padding:26px clamp(18px,2.3vw,34px) 48px}
 .player-wrap,.youtube-stage{position:relative;width:100%;aspect-ratio:16/9;border-radius:var(--radius);background:#000;overflow:hidden;display:grid;place-items:center}
 #video{display:block;width:100%;height:100%;max-width:100%;max-height:100%;object-fit:contain}
 .youtube-stage{min-height:200px}
-.youtube-placeholder{width:100%;height:100%;display:grid;place-items:center;min-height:200px;position:relative;isolation:isolate;background:linear-gradient(120deg,#1f2c27,#121415)}
-.watch-poster{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.24;z-index:-1}
-.youtube-placeholder-content{display:flex;flex-direction:column;align-items:center;gap:9px;padding:15px;color:#e2e7e4;text-align:center}
-.youtube-placeholder-content span:last-child{color:var(--muted);font-size:12px}
-.stage-icon{width:55px;height:55px;border:1px solid #56786c;border-radius:50%;display:grid;place-items:center;color:var(--accent);font-size:25px;background:#15231f}
 .youtube-frame{width:100%;height:100%;min-height:200px}
 .youtube-frame iframe{display:block;width:100%;height:100%;min-height:200px;border:0}
 .meta{padding:18px 0 4px;min-width:0}
@@ -112,9 +107,6 @@ main{min-width:0;padding:26px clamp(18px,2.3vw,34px) 48px}
 .channel-row .source-note{color:var(--muted);font-size:12px}
 .notice{font-size:13px;color:var(--accent)!important}
 .actions{display:flex;flex-wrap:wrap;gap:9px;margin-top:13px}
-.consent-panel{margin-top:17px;border:1px solid var(--line);background:var(--panel);border-radius:12px;padding:13px 15px}
-.consent-panel #youtube-status{color:#e1e5e8;font-size:13px;margin:0}
-.consent-panel .source-note{font-size:12px;color:var(--muted);margin-top:10px}
 .related h2{margin:0 0 12px;font-size:16px;font-weight:700;color:#eceeef}
 .related-list{display:flex;flex-direction:column;gap:12px}
 .related-button{display:grid;grid-template-columns:44% minmax(0,1fr);gap:10px;border:0;background:none;color:inherit;padding:0;text-align:left;width:100%;min-width:0}
@@ -164,7 +156,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
   .thumb-wrap,.player-wrap,.youtube-stage{border-radius:11px}
   .card-title{font-size:15px}
   .card-body{min-height:61px}
-  .youtube-stage,.youtube-placeholder,.youtube-frame,.youtube-frame iframe{min-height:200px}
+  .youtube-stage,.youtube-frame,.youtube-frame iframe{min-height:200px}
   .related-list{grid-template-columns:minmax(0,1fr)}
   .related-button{grid-template-columns:136px minmax(0,1fr)}
   .app-header .search-btn{padding:0 17px}

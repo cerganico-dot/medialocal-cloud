@@ -36,3 +36,9 @@ Las pruebas de Chrome simulan exclusivamente la respuesta del iframe y del busca
 ## Interfaz de video v9
 
 Cabecera con búsqueda fija, navegación de inicio/favoritos/medios propios que se adapta a celular y escritorio, tarjetas de relación 16:9 con canal y duración cuando el buscador la devuelve, y vista de reproducción con otros resultados de la misma búsqueda (sin recomendación inventada). Los favoritos de metadatos se guardan localmente, sin almacenar archivos externos. La vista integrada sigue requiriendo confirmación y un clic; YouTube conserva anuncios, restricciones y controles. El reproductor propio MP4/HLS no cambia. Las pruebas de diseño incluyen pantalla de 390 px y 320 px y vista de escritorio de 1440 px.
+
+## Acceso al reproductor integrado v10
+
+La selección de una tarjeta en los resultados, los relacionados o los favoritos abre el iframe oficial de YouTube de privacidad mejorada en la pantalla de reproducción. No hay casilla ni botón de confirmación separado: el usuario pulsa el Play nativo del iframe (no autoplay). El aviso de uso autorizado y las condiciones del reproductor permanecen visibles, con enlace a la fuente original; al cambiar de video o volver a la biblioteca se elimina el iframe anterior. No hay extracción o descarga, bloqueo de anuncios ni modificación de la reproducción. El formulario de URL directa conserva su validación de autorización y el reproductor propio MP4/HLS no cambia.
+
+Las pruebas de navegador simulan exclusivamente la respuesta del iframe para verificar la apertura con la selección, su sustitución al navegar, controles oficiales no-autoplay, favoritos y layouts escritorio/móvil, y prueban el reproductor propio con medios sintéticos sin audio. No se reproducen clips externos en las pruebas.

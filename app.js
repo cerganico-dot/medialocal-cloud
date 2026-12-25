@@ -362,7 +362,19 @@ function youtubeLink(id, embed = false) {
 function clearYoutubeFrame() {
   youtubeFrame.replaceChildren();
   youtubeFrame.hidden = true;
-  $('#youtube-placeholder').hidden = false;
+}
+function mountYoutubeFrame() {
+  if (!currentYoutube) return;
+  clearYoutubeFrame();
+  const iframe = document.createElement('iframe');
+  iframe.src = youtubeLink(currentYoutube.id, true);
+  iframe.title = 'Reproductor de YouTube: ' + currentYoutube.title;
+  iframe.allow = 'encrypted-media; picture-in-picture; fullscreen';
+  iframe.allowFullscreen = true;
+  iframe.referrerPolicy = 'strict-origin-when-cross-origin';
+  youtubeFrame.append(iframe);
+  youtubeFrame.hidden = false;
+  $('#youtube-status').textContent = 'Reproductor oficial de YouTube. Puede mostrar anuncios. Reproducí únicamente contenido autorizado y sin música protegida; si no permite inserción, abrilo en YouTube.';
 }
 function openYoutube(item) {
   const id = youtubeId(item?.id);
@@ -375,16 +387,10 @@ function openYoutube(item) {
   $('#youtube-description').textContent = currentYoutube.author;
   $('#youtube-avatar').textContent = channelInitial(currentYoutube);
   $('#youtube-duration').textContent = currentYoutube.live ? 'En vivo' : (currentYoutube.duration || '');
-  const poster = $('#youtube-poster'); poster.hidden = !currentYoutube.poster;
-  if (currentYoutube.poster) poster.src=currentYoutube.poster; else poster.removeAttribute('src');
   updateFav();
   $('#youtube-source').href = youtubeLink(id);
-  $('#youtube-rights').checked = false;
-  $('#youtube-load').disabled = true;
-  $('#youtube-load').textContent = 'Mostrar reproductor';
-  $('#youtube-status').textContent = 'El reproductor es de YouTube. Puede mostrar anuncios.';
-  clearYoutubeFrame();
   libraryView.classList.add('hidden'); youtubeView.classList.remove('hidden');
+  mountYoutubeFrame(); // User selected a card; official player is ready for its own Play control. Never autoplay.
   renderYoutubeRelated(); window.scrollTo(0,0);
   $('#youtube-back').focus({preventScroll:true});
 }
@@ -392,35 +398,11 @@ function closeYoutube(doFocus = true) {
   currentYoutube = null;
   clearYoutubeFrame();
   $('#youtube-source').removeAttribute('href');
-  $('#youtube-rights').checked = false;
-  $('#youtube-load').disabled = true;
   youtubeView.classList.add('hidden'); libraryView.classList.remove('hidden');
-  $('#youtube-poster').removeAttribute('src'); $('#youtube-poster').hidden=true;
   restoreBrowsePosition(doFocus);
 }
 $('#youtube-back').addEventListener('click', () => closeYoutube());
 $('#youtube-fav').addEventListener('click', () => { if (currentYoutube) toggleFavorite(currentYoutube.id,currentYoutube); });
-$('#youtube-poster').addEventListener('error',e=>{e.currentTarget.hidden=true;});
-$('#youtube-rights').addEventListener('change', e => {
-  const allowed = !!currentYoutube && !!e.target.checked;
-  $('#youtube-load').disabled = !allowed;
-  if (!allowed) { clearYoutubeFrame(); $('#youtube-load').textContent='Mostrar reproductor'; }
-});
-$('#youtube-load').addEventListener('click', () => {
-  if (!currentYoutube || !$('#youtube-rights').checked) return;
-  clearYoutubeFrame();
-  const iframe = document.createElement('iframe');
-  iframe.src = youtubeLink(currentYoutube.id, true);
-  iframe.title = 'Reproductor de YouTube: ' + currentYoutube.title;
-  iframe.allow = 'encrypted-media; picture-in-picture; fullscreen';
-  iframe.allowFullscreen = true;
-  iframe.referrerPolicy = 'strict-origin-when-cross-origin';
-  youtubeFrame.append(iframe);
-  youtubeFrame.hidden = false;
-  $('#youtube-placeholder').hidden = true;
-  $('#youtube-load').textContent = 'Volver a cargar reproductor';
-  $('#youtube-status').textContent = 'Usá los controles del reproductor. Si el video no se puede insertar, abrilo en YouTube. Puede mostrar anuncios.';
-});
 window.addEventListener('pagehide', () => {
   if (currentItem) closePlayer(false);
   if (currentYoutube) closeYoutube(false);
