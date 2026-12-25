@@ -1,0 +1,17 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ML-FIXTURE-READY</title>
+<style>body{margin:0;font:18px sans-serif;background:#222;color:white}
+button,a{position:absolute;display:block;box-sizing:border-box;left:10px;width:210px;height:48px;background:#eee;color:#222;font:18px sans-serif;text-align:center;padding:10px}
+button{top:20px}a{top:78px}video{position:absolute;left:10px;top:142px;width:min(320px,95vw)}</style>
+<button id="play" type="button">Play synthetic clip</button>
+<a href="next.html" target="_blank" rel="noopener">Open in same app</a>
+<video id="v" src="clip.webm" preload="metadata" playsinline muted></video>
+<script>
+const video=document.querySelector('#v');
+document.querySelector('#play').onclick=()=>video.play().catch(()=>document.title='ML-VIDEO-ERROR');
+video.addEventListener('ended',()=>{
+  const quality=video.getVideoPlaybackQuality();
+  document.title=quality.totalVideoFrames>0&&video.videoWidth>0&&video.currentTime>=1.5?'ML-VIDEO-ENDED':'ML-VIDEO-INCOMPLETE';
+});
+video.addEventListener('error',()=>document.title='ML-VIDEO-ERROR');
+</script>
