@@ -12,6 +12,7 @@ let view = 'library', searchItems = null, searchLabel = '', localUrl = null, ter
 let favoriteVideos = loadFavoriteVideos();
 let currentYoutube = null;
 let videoFilter = 'all';
+let searchPhase = 'idle', searchMessage = '';
 const youtubeView = $('#youtube-view'), youtubeFrame = $('#youtube-frame');
 
 function loadFavorites() {
@@ -73,16 +74,17 @@ function render() {
     explore.querySelectorAll('[data-topic]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.topic === (isSearch ? searchLabel : ''))));
   }
   if (filters) {
-    filters.hidden = !isSearch;
+    filters.hidden = !isSearch || searchPhase !== 'ready';
     filters.querySelectorAll('[data-filter]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.filter === videoFilter)));
   }
   $('#library-heading').textContent = isFav ? 'Favoritos' : isSearch ? 'Resultados de búsqueda' : 'Inicio';
   $('#library-context').textContent = isFav ? 'Videos que guardaste para ver más tarde.' : isSearch ? 'Resultados para “' + searchLabel + '”' : 'Buscá por título o canal, o elegí un tema para explorar.';
-  $('#source-panel').hidden = isFav || isSearch;
+  grid.setAttribute('aria-busy', String(isSearch && searchPhase === 'loading'));
   grid.replaceChildren();
   empty.hidden = items.length > 0;
   empty.textContent = isFav ? 'Todavía no guardaste videos. Tocá la estrella de un video para agregarlo.' : isSearch ? (videoFilter === 'all' ? 'No encontramos videos para esta búsqueda.' : 'No hay videos de este tipo en los resultados.') : 'No hay videos en esta vista.';
-  count.textContent = items.length + (isFav ? ' favoritos' : isSearch ? ' resultados' : ' videos');
+  if (isSearch && (searchPhase === 'loading' || searchPhase === 'error')) empty.textContent = searchMessage;
+  count.textContent = isSearch && searchPhase === 'loading' ? 'Buscando…' : items.length + (isFav ? ' favoritos' : isSearch ? ' resultados' : ' videos');
   items.forEach(item => {
     const card = $('#item-tpl').content.cloneNode(true);
     const button = card.querySelector('.card-open'), img = card.querySelector('.thumb'), mark = card.querySelector('.fav-mark');
@@ -120,7 +122,6 @@ function setView(nextView) {
 $('#brand-home').addEventListener('click', () => { clearSearch(); window.scrollTo(0,0); });
 $('#tab-library').addEventListener('click', () => { clearSearch(); window.scrollTo(0,0); });
 $('#tab-favorites').addEventListener('click', () => { setView('favorites'); window.scrollTo(0,0); });
-$('#nav-local').addEventListener('click', () => { clearSearch(); $('#source-panel').scrollIntoView({block:'start',behavior:'smooth'}); });
 
 function safeThumbnail(raw) {
   try { const u = new URL(raw); return u.protocol === 'https:' ? u.href : ''; } catch { return ''; }
@@ -180,7 +181,14 @@ function rememberBrowsePosition() { if (!currentItem && !currentYoutube) browseS
 function restoreBrowsePosition(doFocus) {
   if (doFocus) { window.scrollTo(0,browseScrollY); searchInput.focus({preventScroll:true}); }
 }
-function searchVideos(e) {
+const SEARCH_BASE = new URL($('#endpoint').value);
+function warmSearch() {
+  // A single request on page entry starts the free service if it is asleep.
+  // No background polling or paid resources.
+  const signal = AbortSignal.timeout ? AbortSignal.timeout(90000) : undefined;
+  fetch(new URL('/health', SEARCH_BASE), {cache:'no-store', signal}).catch(() => {});
+}
+async function searchVideos(e) {
   e.preventDefault();
   const q = searchInput.value.trim();
   if (!q) return clearSearch();
@@ -188,34 +196,61 @@ function searchVideos(e) {
   searchController?.abort();
   const controller = new AbortController(), id = ++searchId;
   searchController = controller;
-  if (currentItem) closePlayer(false);
-  view = 'library';
+  searchItems = []; searchLabel = q;
+  searchPhase = 'loading'; searchMessage = 'Buscando videos…';
   setView('library');
   headerStatus.textContent = 'Buscando…';
-  const base = new URL($('#endpoint').value);
-  const url = new URL('/api/v1/search', base);
-  url.search = new URLSearchParams({ q, type: 'video' });
-  let timer = setTimeout(() => controller.abort(), 15000);
-  fetch(url, { signal: controller.signal })
-    .then(res => { if (!res.ok) throw new Error('HTTP ' + res.status); return res.json(); })
-    .then(data => {
-      if (id !== searchId) return;
-      const list = Array.isArray(data) ? data : (Array.isArray(data.videos) ? data.videos : []);
-      searchItems = [...new Map(list.map(searchItem).filter(Boolean).map(item=>[item.id,item])).values()];
-      searchLabel = q;
-      headerStatus.textContent = searchItems.length + ' resultados';
-      render();
-    })
-    .catch(err => {
-      if (id !== searchId) return;
-      headerStatus.textContent = err.name === 'AbortError' ? 'Búsqueda sin respuesta. Reintentá.' : 'Error de búsqueda. Reintentá.';
-      searchItems = null; searchLabel = '';
-      render();
-    }).finally(() => { clearTimeout(timer); if (searchController === controller) searchController = null; });
+  if (q.length < 2 || q.length > 100) {
+    searchPhase = 'error'; searchMessage = 'Escribí entre 2 y 100 caracteres para buscar.';
+    headerStatus.textContent = 'Revisá la búsqueda'; searchController = null; render(); return;
+  }
+  const url = new URL('/api/v1/search', SEARCH_BASE);
+  url.search = new URLSearchParams({q, type:'video'});
+  const timer = setTimeout(() => controller.abort(), 90000);
+  const slowTimer = setTimeout(() => {
+    if (id === searchId && searchPhase === 'loading') {
+      searchMessage = 'El buscador está iniciando o respondiendo lentamente. Esperá un momento…';
+      headerStatus.textContent = 'Conectando…'; render();
+    }
+  }, 8000);
+  try {
+    let data;
+    for (let attempt=0; attempt<2; attempt++) {
+      try {
+        const res = await fetch(url, {signal:controller.signal});
+        if (!res.ok) {
+          const err = new Error('HTTP ' + res.status);
+          err.retryable = [429,502,503,504].includes(res.status);
+          throw err;
+        }
+        data = await res.json();
+        break;
+      } catch (err) {
+        if (controller.signal.aborted || attempt || !(err.retryable || err instanceof TypeError)) throw err;
+        await new Promise(resolve => setTimeout(resolve, 2000));
+      }
+    }
+    if (id !== searchId) return;
+    const list = Array.isArray(data) ? data : data?.videos;
+    if (!Array.isArray(list)) throw new Error('Respuesta inválida');
+    searchItems = [...new Map(list.map(searchItem).filter(Boolean).map(item=>[item.id,item])).values()];
+    searchPhase = 'ready'; searchMessage = '';
+    headerStatus.textContent = searchItems.length + ' resultados';
+    render();
+  } catch(err) {
+    if (id !== searchId) return;
+    searchPhase = 'error';
+    searchMessage = controller.signal.aborted ? 'El buscador tardó demasiado. Tocá la lupa para reintentar.' : 'El servicio de búsqueda no respondió correctamente. Tocá la lupa para reintentar.';
+    headerStatus.textContent = 'Error de búsqueda';
+    render();
+  } finally {
+    clearTimeout(timer); clearTimeout(slowTimer);
+    if (searchController === controller) searchController = null;
+  }
 }
 function clearSearch() {
   ++searchId; searchController?.abort(); searchController = null; searchItems = null; searchLabel = ''; videoFilter = 'all';
-  searchInput.value = ''; setView('library'); updateConnection(); searchInput.focus();
+  searchPhase = 'idle'; searchMessage = ''; searchInput.value = ''; setView('library'); updateConnection(); searchInput.focus();
 }
 $('#search-form').addEventListener('submit', searchVideos);
 $('#clear-search').addEventListener('click', clearSearch);
@@ -353,19 +388,6 @@ video.addEventListener('error', () => {
   mediaFailure((errors[video.error.code] || 'Error de reproducción.') + ' Revisá la fuente y el formato.');
 });
 
-$('#local-file').addEventListener('change', e => {
-  const file = e.target.files?.[0];
-  if (!file) return;
-  e.target.value = '';
-  if (!(file.type.startsWith('video/') || /\.(mp4|webm|m4v|mov)$/i.test(file.name))) {
-    $('#source-message').textContent = 'Seleccioná un archivo de video compatible.';
-    return;
-  }
-  const src = URL.createObjectURL(file);
-  openPlayer({ title: file.name, filename: file.name, src, desc: 'Archivo local. No se envía a ningún servidor.', type: 'file', downloadable: true });
-  localUrl = src;
-});
-
 function directMediaUrl(raw) {
   let u;
   try { u = new URL(raw.trim()); } catch { throw new Error('Ingresá una URL HTTPS válida.'); }
@@ -377,19 +399,6 @@ function directMediaUrl(raw) {
   if (!/\.(mp4|m4v|webm|m3u8|mov)$/i.test(u.pathname)) throw new Error('La URL debe apuntar al archivo .mp4, .m4v, .webm, .mov o .m3u8, no a una página.');
   return u.href;
 }
-$('#direct-form').addEventListener('submit', e => {
-  e.preventDefault();
-  const message = $('#source-message');
-  if (!$('#direct-rights').checked) { message.textContent = 'Confirmá que es una fuente autorizada.'; return; }
-  try {
-    const src = directMediaUrl($('#direct-url').value);
-    const path = new URL(src).pathname;
-    const type = /\.m3u8$/i.test(path) ? 'hls' : /\.webm$/i.test(path) ? 'webm' : 'mp4';
-    if (type !== $('#direct-type').value) throw new Error('El formato elegido no coincide con el archivo.');
-    message.textContent = '';
-    openPlayer({ title: 'Video directo autorizado', src, type, desc: 'Fuente directa elegida por vos. El contenido se reproduce en el navegador.' });
-  } catch (err) { message.textContent = err.message; }
-});
 // Official YouTube iframe integration. The media element and direct-media resolver
 // above remain separate; never extract or proxy a YouTube media URL.
 function youtubeId(raw) { return typeof raw === 'string' && /^[A-Za-z0-9_-]{11}$/.test(raw) ? raw : null; }
@@ -449,4 +458,5 @@ window.addEventListener('pagehide', () => {
   if (currentYoutube) closeYoutube(false);
 });
 render();
+warmSearch();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
