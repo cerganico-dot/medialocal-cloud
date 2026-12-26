@@ -49,6 +49,8 @@ def route_all(route):
     reqs[addr] += 1
     if addr.startswith(url):
         return route.continue_()
+    if addr == 'https://medialocal-search.onrender.com/health':
+        return route.fulfill(json={'ok':True},headers={'Access-Control-Allow-Origin':'*'})
     if addr == CDN:
         return route.fulfill(path=str(HLS_JS), content_type='application/javascript')
     if addr.startswith(ORIGIN):
@@ -72,7 +74,7 @@ try:
         context = browser.new_context(viewport={'width':390,'height':844},is_mobile=True,has_touch=True,device_scale_factor=2,service_workers='block')
         context.route('**/*',route_all)
         page=context.new_page()
-        page.goto(url)
+        page.goto(url+'?diagnostics=1')
         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
         page.get_by_role('button',name='Reproducir: Prueba HLS sin audio').click()
         st=play(page)
@@ -98,7 +100,7 @@ try:
           };""")
         context.route('**/*',route_all)
         page=context.new_page()
-        page.goto(url)
+        page.goto(url+'?diagnostics=1')
         page.get_by_role('button',name='Reproducir: Prueba HLS sin audio').click()
         st=play(page)
         version=page.evaluate('window.Hls?.version')
