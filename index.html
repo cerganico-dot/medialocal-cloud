@@ -19,7 +19,7 @@
     </div>
     <form id="search-form" class="search-wrap" role="search">
       <div class="search-field">
-        <input type="search" id="search" aria-label="Buscar en YouTube" placeholder="Buscar videos…" autocomplete="off">
+        <input type="search" id="search" aria-label="Buscar videos" placeholder="Buscar videos…" autocomplete="off">
         <button id="clear-search" class="icon-btn clear-btn" aria-label="Limpiar búsqueda" type="button">×</button>
       </div>
       <button id="search-btn" class="icon-btn search-btn" aria-label="Buscar" type="submit"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.7" stroke="currentColor" stroke-width="2"/><path d="m16 16 4.1 4.1" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
@@ -31,7 +31,7 @@
       <button role="tab" id="tab-library" aria-label="Inicio" aria-selected="true" type="button"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m3 10 9-7 9 7v10h-6v-6H9v6H3V10Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg><span>Inicio</span></button>
       <button role="tab" id="tab-favorites" aria-label="Favoritos" aria-selected="false" type="button"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2L12 17.3 6.4 20.2 7.5 14 3 9.6l6.2-.9L12 3Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg><span>Favoritos</span></button>
 
-      <div class="nav-foot">Videos de YouTube integrados.</div>
+      <div class="nav-foot">Fuentes directas y YouTube integrado.</div>
     </nav>
     <main id="main-content">
       <section id="library-view" aria-label="Biblioteca">
@@ -42,6 +42,7 @@
         </div>
         <section id="explore" class="explore" aria-label="Explorar por tema">
           <div class="topic-list">
+            <button id="direct-mode" class="topic" type="button" aria-pressed="false">Solo reproductor propio</button>
             <button class="topic" type="button" data-topic="" aria-pressed="true">Inicio</button>
             <button class="topic" type="button" data-topic="Noticias en vivo" aria-pressed="false">Noticias en vivo</button>
             <button class="topic" type="button" data-topic="Tecnología" aria-pressed="false">Tecnología</button>
@@ -129,6 +130,6 @@
       <button class="fav-mark" type="button" hidden>☆</button>
     </article>
   </template>
-  <script src="app.js?v=14" defer></script>
+  <script src="app.js?v=15" defer></script>
 </body>
 </html>
