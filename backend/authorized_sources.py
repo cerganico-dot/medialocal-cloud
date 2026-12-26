@@ -24,6 +24,8 @@ def authorized_source(video_id, catalog=None):
     if not isinstance(catalog, dict):
         return None
     raw = catalog.get(video_id)
+    if isinstance(raw, dict):
+        raw = raw.get("url")
     if not isinstance(raw, str) or len(raw) > 2048:
         return None
     try:
@@ -40,3 +42,23 @@ def authorized_source(video_id, catalog=None):
     except ValueError:
         pass
     return None
+
+# Originals hosted with the application; both are silent, and HLS is VOD.
+_DEMO_BASE = "https://cerganico-dot.github.io/medialocal-cloud/demo/"
+def direct_search(q):
+    try:
+        catalog = json.loads(os.getenv("MEDIALOCAL_AUTHORIZED_SOURCES", "{}"))
+    except (ValueError, TypeError):
+        catalog = {}
+    rows = [
+        {"id":"ml-demo-mp4", "title":"MediaLocal · Demo MP4 sin audio", "author":"MediaLocal", "lengthSeconds":6, "liveNow":False, "directPlayback":{"url":_DEMO_BASE+"medialocal-test.mp4","type":"mp4"}, "thumbnailUrl":_DEMO_BASE+"poster.svg"},
+        {"id":"ml-demo-hls", "title":"MediaLocal · Demo HLS grabado sin audio", "author":"MediaLocal", "lengthSeconds":6, "liveNow":False, "directPlayback":{"url":_DEMO_BASE+"hls/test.m3u8","type":"hls"}, "thumbnailUrl":_DEMO_BASE+"poster.svg"}
+    ]
+    if isinstance(catalog, dict):
+        for vid, meta in list(catalog.items())[:1000]:
+            playback = authorized_source(vid, catalog)
+            if not playback or not isinstance(meta, dict) or not isinstance(meta.get("title"), str):
+                continue
+            rows.append({"id":vid,"title":meta["title"][:500],"author":str(meta.get("author","Fuente autorizada"))[:250], "liveNow":meta.get("live") is True,"directPlayback":playback})
+    words=q.casefold().split()
+    return [{**row, "sourceKind":"direct"} for row in rows if all(w in (row["title"]+" "+row["author"]).casefold() for w in words)][:100]
