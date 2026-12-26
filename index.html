@@ -5,15 +5,18 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#101112">
   <title>MediaLocal · Videos</title>
-  <link rel="stylesheet" href="styles.css?v=10">
+  <link rel="stylesheet" href="styles.css?v=12">
   <link rel="manifest" href="manifest.json">
 </head>
 <body>
   <header class="app-header">
+    <div class="header-start">
+    <button id="menu-toggle" class="menu-toggle" type="button" aria-label="Mostrar u ocultar navegación" aria-expanded="true" aria-controls="side-nav"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
     <button class="brand" id="brand-home" type="button" aria-label="MediaLocal, volver al inicio">
       <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 28 28" fill="none"><path d="M8 5.5a2 2 0 0 0-3 1.73v13.54a2 2 0 0 0 3 1.73l12-6.77a2 2 0 0 0 0-3.46L8 5.5Z" fill="currentColor"/><path d="M22 7v14" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg></span>
       <span>Media<span class="brand-accent">Local</span></span>
     </button>
+    </div>
     <form id="search-form" class="search-wrap" role="search">
       <div class="search-field">
         <input type="search" id="search" aria-label="Buscar en YouTube" placeholder="Buscar videos…" autocomplete="off">
@@ -24,23 +27,39 @@
     <div class="status" id="status" role="status" title="Estado de conexión">Online</div>
   </header>
   <div class="app-shell">
-    <nav class="tabs" role="tablist" aria-label="Vistas">
-      <button role="tab" id="tab-library" aria-selected="true" type="button"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m3 10 9-7 9 7v10h-6v-6H9v6H3V10Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg><span>Inicio</span></button>
-      <button role="tab" id="tab-favorites" aria-selected="false" type="button"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2L12 17.3 6.4 20.2 7.5 14 3 9.6l6.2-.9L12 3Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg><span>Favoritos</span></button>
-      <button id="nav-local" type="button"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2" stroke="currentColor" stroke-width="1.8"/><path d="m10 9 5 3-5 3V9Z" fill="currentColor"/></svg><span>Mis videos</span></button>
-      <div class="nav-foot">Tu espacio de video.<br>Reproducción propia para fuentes autorizadas; YouTube integrado para los demás videos.</div>
+    <nav id="side-nav" class="tabs" role="tablist" aria-label="Vistas">
+      <button role="tab" id="tab-library" aria-label="Inicio" aria-selected="true" type="button"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m3 10 9-7 9 7v10h-6v-6H9v6H3V10Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg><span>Inicio</span></button>
+      <button role="tab" id="tab-favorites" aria-label="Favoritos" aria-selected="false" type="button"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2L12 17.3 6.4 20.2 7.5 14 3 9.6l6.2-.9L12 3Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg><span>Favoritos</span></button>
+      <button id="nav-local" aria-label="Mis videos" type="button"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2" stroke="currentColor" stroke-width="1.8"/><path d="m10 9 5 3-5 3V9Z" fill="currentColor"/></svg><span>Mis videos</span></button>
+      <div class="nav-foot">Biblioteca local y videos de YouTube integrados.</div>
     </nav>
     <main id="main-content">
       <section id="library-view" aria-label="Biblioteca">
         <div class="toolbar">
           <input id="endpoint" type="hidden" value="https://medialocal-search.onrender.com">
-          <div><p class="eyebrow">MEDIALOCAL / VIDEOS</p><h1 id="library-heading">Tu biblioteca</h1><p id="library-context">Buscá videos por título o canal, o reproducí tus propios archivos.</p></div>
+          <div><h1 id="library-heading">Inicio</h1><p id="library-context">Buscá videos por título o canal.</p></div>
           <span class="count" id="library-count">0</span>
+        </div>
+        <section id="explore" class="explore" aria-label="Explorar por tema">
+          <div class="topic-list">
+            <button class="topic" type="button" data-topic="" aria-pressed="true">Inicio</button>
+            <button class="topic" type="button" data-topic="Noticias en vivo" aria-pressed="false">Noticias en vivo</button>
+            <button class="topic" type="button" data-topic="Tecnología" aria-pressed="false">Tecnología</button>
+            <button class="topic" type="button" data-topic="Deportes" aria-pressed="false">Deportes</button>
+            <button class="topic" type="button" data-topic="Ciencia y naturaleza" aria-pressed="false">Ciencia</button>
+            <button class="topic" type="button" data-topic="Viajes" aria-pressed="false">Viajes</button>
+            <button class="topic" type="button" data-topic="Documentales" aria-pressed="false">Documentales</button>
+          </div>
+        </section>
+        <div id="video-filters" class="video-filters" aria-label="Filtrar resultados" hidden>
+          <button type="button" data-filter="all" aria-pressed="true">Todos</button>
+          <button type="button" data-filter="live" aria-pressed="false">En vivo</button>
+          <button type="button" data-filter="recorded" aria-pressed="false">Grabados</button>
         </div>
         <div id="grid" class="grid" aria-label="Videos"></div>
         <p id="empty" class="empty" hidden>No hay videos en esta vista.</p>
         <section id="source-panel" class="source-panel" aria-label="Reproducción propia">
-          <div class="source-head"><div><p class="eyebrow">REPRODUCTOR PROPIO</p><h2>Mis videos</h2><p class="source-note">Reproducí archivos locales o una fuente directa autorizada.</p></div><div class="source-icon" aria-hidden="true">▸</div></div>
+          <div class="source-head"><div><h2>Mis videos</h2><p class="source-note">Reproducí archivos locales o una fuente directa autorizada.</p></div><div class="source-icon" aria-hidden="true">▸</div></div>
           <div class="source-options">
             <div class="source-option">
               <label class="source-file" for="local-file">Abrir archivo de video <input id="local-file" type="file" accept="video/*,.mp4,.webm,.m4v,.mov"></label>
@@ -94,7 +113,7 @@
               <p id="youtube-status" class="source-note" role="status" aria-live="polite">Reproductor oficial de YouTube. Puede mostrar anuncios; reproduce únicamente contenido autorizado y sin música protegida.</p>
             </div>
           </div>
-          <aside class="related" id="youtube-related" aria-label="Más videos de la búsqueda" hidden><h2 id="youtube-related-title">Más de esta búsqueda</h2><div class="related-list"></div></aside>
+          <aside class="related" id="youtube-related" aria-label="Más videos de la búsqueda" hidden><h2 id="youtube-related-title">Más videos</h2><div class="related-list"></div></aside>
         </div>
       </section>
     </main>
@@ -108,6 +127,6 @@
       <button class="fav-mark" type="button" hidden>☆</button>
     </article>
   </template>
-  <script src="app.js?v=11" defer></script>
+  <script src="app.js?v=12" defer></script>
 </body>
 </html>
