@@ -64,6 +64,8 @@ try:
             if request.url == 'https://medialocal-search.onrender.com/health':
                 return route.fulfill(json={'ok':True}, headers={'Access-Control-Allow-Origin':'*'})
             if request.url.startswith('https://medialocal-search.onrender.com/api/v1/search'):
+                if 'type=direct' in request.url:
+                    return route.fulfill(json=[{'id':'ml-demo-mp4','sourceKind':'direct','title':'Demo directa MP4','author':'MediaLocal','directPlayback':{'url':'https://media.example.invalid/demo.mp4','type':'mp4'}}],headers={'Access-Control-Allow-Origin':'*'})
                 return route.fulfill(json=[{'videoId':'ML123456789', 'title':'Resultado simulado', 'author':'Canal de prueba', 'lengthSeconds':365}, {'videoId':'ML987654321', 'title':'Segundo resultado real de la búsqueda simulada', 'author':'Otro canal', 'lengthSeconds':125}, {'videoId':'../bad?url=x', 'title':'Inválido'}, {'videoId':'https://example.invalid', 'title':'Inválido'}], headers={'Access-Control-Allow-Origin':'*'})
             if request.url == 'https://media.example.invalid/demo.mp4':
                 data = DEMO.read_bytes()
@@ -210,6 +212,13 @@ try:
         assert frame['width']==160 and frame['height']==90
         page.locator('#back').click()
         record('source fallback, iframe cleared on back, own player still works')
+        page.locator('#direct-mode').click()
+        page.get_by_role('button',name='Ver aquí: Demo directa MP4').click()
+        frame=play(page)
+        assert frame['width']==160 and frame['height']==90
+        assert page.locator('#youtube-frame iframe').count()==0 and len(embed_requests)==2
+        record('direct-only search plays real MP4 pixels, never opens YouTube iframe',frame)
+        page.locator('#back').click()
         assert not unexpected, unexpected
         browser.close()
     print(json.dumps({'checks':checks, 'passed': all(x['result']=='pass' for x in checks)}, ensure_ascii=False))
