@@ -31,7 +31,7 @@
       <button role="tab" id="tab-library" aria-label="Inicio" aria-selected="true" type="button"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m3 10 9-7 9 7v10h-6v-6H9v6H3V10Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg><span>Inicio</span></button>
       <button role="tab" id="tab-favorites" aria-label="Favoritos" aria-selected="false" type="button"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2L12 17.3 6.4 20.2 7.5 14 3 9.6l6.2-.9L12 3Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg><span>Favoritos</span></button>
 
-      <div class="nav-foot">Fuentes directas y YouTube integrado.</div>
+      <div class="nav-foot">Busca en YouTube. Reproductor propio para fuentes directas.</div>
     </nav>
     <main id="main-content">
       <section id="library-view" aria-label="Biblioteca">
@@ -81,23 +81,6 @@
           <aside class="related" id="player-related" aria-label="Más videos" hidden><h2>Más videos de tu biblioteca</h2><div class="related-list"></div></aside>
         </div>
       </section>
-      <section id="youtube-view" class="hidden watch-view" aria-label="Reproductor integrado de YouTube">
-        <button id="youtube-back" class="back" type="button">← Volver a resultados</button>
-        <div class="watch-layout">
-          <div class="watch-main">
-            <div class="youtube-stage">
-              <div id="youtube-frame" class="youtube-frame" hidden></div>
-            </div>
-            <div class="meta">
-              <h1 id="youtube-title"></h1>
-              <div class="channel-row"><span id="youtube-avatar" class="channel-avatar" aria-hidden="true">Y</span><div><p id="youtube-description" class="channel-name"></p><p class="source-note" id="youtube-duration"></p></div></div>
-              <div class="actions"><button id="youtube-fav" class="fav-btn" type="button">☆ Favorito</button><a id="youtube-source" class="dl-btn" target="_blank" rel="noopener noreferrer">Abrir en YouTube ↗</a></div>
-              <p id="youtube-status" class="source-note" role="status" aria-live="polite">Reproductor oficial de YouTube. Puede mostrar anuncios; reproduce únicamente contenido autorizado y sin música protegida.</p>
-            </div>
-          </div>
-          <aside class="related" id="youtube-related" aria-label="Más videos de la búsqueda" hidden><h2 id="youtube-related-title">Más videos</h2><div class="related-list"></div></aside>
-        </div>
-      </section>
     </main>
   </div>
   <template id="diagnostic-source-template">
@@ -130,6 +113,6 @@
       <button class="fav-mark" type="button" hidden>☆</button>
     </article>
   </template>
-  <script src="app.js?v=17" defer></script>
+  <script src="app.js?v=18" defer></script>
 </body>
 </html>
