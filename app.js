@@ -15,7 +15,7 @@ let favorites = new Set(loadFavorites()), currentItem = null, hls = null, hlsPro
 let view = 'library', searchItems = null, searchLabel = '', localUrl = null, terminalFailure = false, browseScrollY = 0;
 let favoriteVideos = loadFavoriteVideos();
 let currentYoutube = null;
-let videoFilter = 'all';
+let videoFilter = 'all', directOnly = false;
 let searchPhase = 'idle', searchMessage = '';
 const youtubeView = $('#youtube-view'), youtubeFrame = $('#youtube-frame');
 
@@ -37,7 +37,7 @@ function loadFavoriteVideos() {
 function saveFavorites() {
   try {
     localStorage.setItem(FAV_KEY, JSON.stringify([...favorites]));
-    localStorage.setItem(FAV_META_KEY, JSON.stringify([...favoriteVideos.values()].map(item => ({videoId:item.id,title:item.title,author:item.author,thumbnailUrl:item.poster,duration:item.duration,liveNow:item.live}))));
+    localStorage.setItem(FAV_META_KEY, JSON.stringify([...favoriteVideos.values()].map(item => ({videoId:item.id,title:item.title,author:item.author,thumbnailUrl:item.poster,duration:item.duration,liveNow:item.live, sourceKind:item.sourceKind, directPlayback:item.directPlayback}))));
   } catch {}
 }
 function toggleFavorite(id, item) {
@@ -73,6 +73,7 @@ function render() {
   const allItems = isFav ? favoriteItems() : searchItems ?? media;
   const items = !isSearch || videoFilter === 'all' ? allItems : allItems.filter(item => videoFilter === 'live' ? item.live : !item.live);
   const explore = $('#explore'), filters = $('#video-filters');
+  $('#direct-mode')?.setAttribute('aria-pressed', String(directOnly));
   if (explore) {
     explore.hidden = isFav;
     explore.querySelectorAll('[data-topic]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.topic === (isSearch ? searchLabel : ''))));
@@ -82,12 +83,12 @@ function render() {
     filters.querySelectorAll('[data-filter]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.filter === videoFilter)));
   }
   $('#library-heading').textContent = isFav ? 'Favoritos' : isSearch ? 'Resultados de búsqueda' : 'Inicio';
-  $('#library-context').textContent = isFav ? 'Videos que guardaste para ver más tarde.' : isSearch ? 'Resultados para “' + searchLabel + '”' : 'Buscá por título o canal, o elegí un tema para explorar.';
+  $('#library-context').textContent = isFav ? 'Videos que guardaste para ver más tarde.' : isSearch ? (directOnly ? 'Fuentes directas para “' : 'Resultados para “') + searchLabel + '”' : 'Buscá por título o canal, o elegí un tema para explorar.';
   if ($('#source-panel')) $('#source-panel').hidden = isFav || isSearch;
   grid.setAttribute('aria-busy', String(isSearch && searchPhase === 'loading'));
   grid.replaceChildren();
   empty.hidden = items.length > 0;
-  empty.textContent = isFav ? 'Todavía no guardaste videos. Tocá la estrella de un video para agregarlo.' : isSearch ? (videoFilter === 'all' ? 'No encontramos videos para esta búsqueda.' : 'No hay videos de este tipo en los resultados.') : 'No hay videos en esta vista.';
+  empty.textContent = isFav ? 'Todavía no guardaste videos. Tocá la estrella de un video para agregarlo.' : isSearch ? (videoFilter === 'all' ? (directOnly ? 'No hay fuentes directas autorizadas para esta búsqueda.' : 'No encontramos videos para esta búsqueda.') : 'No hay videos de este tipo en los resultados.') : 'No hay videos en esta vista.';
   if (isSearch && (searchPhase === 'loading' || searchPhase === 'error')) empty.textContent = searchMessage;
   count.textContent = isSearch && searchPhase === 'loading' ? 'Buscando…' : items.length + (isFav ? ' favoritos' : isSearch ? ' resultados' : ' videos');
   items.forEach(item => {
@@ -95,7 +96,7 @@ function render() {
     const button = card.querySelector('.card-open'), img = card.querySelector('.thumb'), mark = card.querySelector('.fav-mark');
     if (item.poster) { img.src = item.poster; img.addEventListener('error', () => { img.hidden=true; }, {once:true}); } else img.hidden = true;
     img.alt = '';
-    card.querySelector('.type-badge').textContent = item.directPlayback ? 'REPRODUCTOR PROPIO' : item.source ? 'YouTube' : item.type.toUpperCase();
+    card.querySelector('.type-badge').textContent = item.directPlayback ? 'REPRODUCTOR PROPIO' : item.source ? 'YouTube integrado' : item.type.toUpperCase();
     const duration = card.querySelector('.duration-badge');
     duration.hidden = !item.duration && !item.live;
     duration.textContent = item.live ? 'EN VIVO' : item.duration || '';
@@ -140,11 +141,12 @@ function videoDuration(value) {
 function openSearchVideo(item) {
   if (item.directPlayback) {
     openPlayer({...item, src:item.directPlayback.url, type:item.directPlayback.type, desc:'Fuente directa autorizada por el titular.', downloadable:false});
-  } else openYoutube(item);
+  } else if ((!directOnly || view === 'favorites') && item.sourceKind !== 'direct') openYoutube(item);
 }
 function searchItem(v) {
   const id = v?.videoId || v?.id;
-  if (!youtubeId(id)) return null;
+  const standalone = v?.sourceKind === 'direct';
+  if (!youtubeId(id) && !(standalone && /^ml-[a-z0-9-]{1,60}$/.test(id || ''))) return null;
   let directPlayback = null;
   try {
     const url = directMediaUrl(v.directPlayback?.url || '');
@@ -152,10 +154,11 @@ function searchItem(v) {
     const type = ext.endsWith('.m3u8') ? 'hls' : ext.endsWith('.webm') ? 'webm' : 'mp4';
     if (v.directPlayback.type === type) directPlayback = {url,type};
   } catch {}
+  if (standalone && !directPlayback) return null;
   const given = typeof v.duration === 'string' && /^\d{1,3}:\d{2}(:\d{2})?$/.test(v.duration) ? v.duration : '';
   return {
     id, directPlayback, title:String(v.title || 'Video de YouTube').slice(0,500), author:String(v.author || 'YouTube').slice(0,250),
-    source:youtubeLink(id), poster:safeThumbnail(v.videoThumbnails?.[0]?.url || v.thumbnailUrl),
+    sourceKind:standalone ? 'direct' : 'youtube', source:standalone ? directPlayback.url : youtubeLink(id), poster:safeThumbnail(v.videoThumbnails?.[0]?.url || v.thumbnailUrl),
     duration:videoDuration(v.lengthSeconds || v.durationSeconds || v.duration) || given,
     live:v.liveNow === true || v.isLive === true, type:'source'
   };
@@ -210,7 +213,8 @@ async function searchVideos(e) {
     headerStatus.textContent = 'Revisá la búsqueda'; searchController = null; render(); return;
   }
   const url = new URL('/api/v1/search', SEARCH_BASE);
-  url.search = new URLSearchParams({q, type:'video'});
+  const ownMode = directOnly;
+  url.search = new URLSearchParams({q, type:ownMode ? 'direct' : 'video'});
   const timer = setTimeout(() => controller.abort(), 90000);
   const slowTimer = setTimeout(() => {
     if (id === searchId && searchPhase === 'loading') {
@@ -238,7 +242,7 @@ async function searchVideos(e) {
     if (id !== searchId) return;
     const list = Array.isArray(data) ? data : data?.videos;
     if (!Array.isArray(list)) throw new Error('Respuesta inválida');
-    searchItems = [...new Map(list.map(searchItem).filter(Boolean).map(item=>[item.id,item])).values()];
+    searchItems = [...new Map(list.map(searchItem).filter(item=>item && (!ownMode || item.directPlayback)).map(item=>[item.id,item])).values()];
     searchPhase = 'ready'; searchMessage = '';
     headerStatus.textContent = searchItems.length + ' resultados';
     render();
@@ -255,8 +259,13 @@ async function searchVideos(e) {
 }
 function clearSearch() {
   ++searchId; searchController?.abort(); searchController = null; searchItems = null; searchLabel = ''; videoFilter = 'all';
-  searchPhase = 'idle'; searchMessage = ''; searchInput.value = ''; setView('library'); updateConnection(); searchInput.focus();
+  directOnly = false; searchPhase = 'idle'; searchMessage = ''; searchInput.value = ''; setView('library'); updateConnection(); searchInput.focus();
 }
+$('#direct-mode')?.addEventListener('click', () => {
+  directOnly = !directOnly;
+  if (!searchInput.value.trim()) searchInput.value = 'MediaLocal';
+  searchVideos({preventDefault(){}});
+});
 $('#search-form').addEventListener('submit', searchVideos);
 $('#clear-search').addEventListener('click', clearSearch);
 $('#explore')?.addEventListener('click', e => {
@@ -356,7 +365,7 @@ function openPlayer(item) {
   updateFav();
   libraryView.classList.add('hidden'); playerView.classList.remove('hidden');
   playBtn.textContent = '▶ Reproducir';
-  renderRelated($('#player-related'),item.source ? (searchItems || []).filter(x=>x.source) : media,item.id,item.source ? openSearchVideo : openPlayer);
+  renderRelated($('#player-related'),item.source ? (view === 'favorites' ? favoriteItems() : searchItems || []).filter(x=>x.source && (!directOnly || x.directPlayback)) : media,item.id,item.source ? openSearchVideo : openPlayer);
   window.scrollTo(0,0);
   loadCurrent();
   playBtn.focus({preventScroll:true});
