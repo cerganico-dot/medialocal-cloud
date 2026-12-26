@@ -129,13 +129,13 @@ try:
         record('unavailable HLS manifest shows retry and recovers after restoration',st)
         page.locator('#back').click()
         page.locator('#direct-mode').click()
-        page.get_by_role('button',name='Ver aquí: Demo HLS en vivo simulada').click()
+        page.get_by_role('button',name='Reproducir: Demo HLS en vivo simulada').click()
         page.wait_for_function("document.querySelector('#video').readyState >= 1 && !document.querySelector('#play-toggle').disabled",timeout=30000)
         start=state(page)['time']
         page.locator('#play-toggle').click()
         page.wait_for_function('(t)=>document.querySelector("#video").currentTime > t+0.25',arg=start,timeout=20000)
         st=state(page)
-        assert st['width']==160 and st['height']==90 and page.locator('#youtube-frame iframe').count()==0,st
+        assert st['width']==160 and st['height']==90 and page.locator('iframe').count()==0,st
         record('direct search decodes original segments in simulated live HLS playlist',st)
         page.locator('#back').click()
         assert not unexpected, unexpected
