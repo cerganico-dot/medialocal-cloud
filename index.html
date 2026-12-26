@@ -99,6 +99,27 @@
       </section>
     </main>
   </div>
+  <template id="diagnostic-source-template">
+<section id="source-panel" class="source-panel" aria-label="Reproducción propia">
+          <div class="source-head"><div><h2>Mis videos</h2><p class="source-note">Reproducí archivos locales o una fuente directa autorizada.</p></div><div class="source-icon" aria-hidden="true">▸</div></div>
+          <div class="source-options">
+            <div class="source-option">
+              <label class="source-file" for="local-file">Abrir archivo de video <input id="local-file" type="file" accept="video/*,.mp4,.webm,.m4v,.mov"></label>
+              <p class="source-note">El archivo se reproduce en tu navegador y no se sube a ningún servidor.</p>
+            </div>
+            <form id="direct-form" class="source-option">
+              <label for="direct-url">URL HTTPS directa de un video autorizado</label>
+              <div class="source-row">
+                <input id="direct-url" type="url" placeholder="https://…/video.mp4" required autocomplete="off">
+                <select id="direct-type" aria-label="Formato"><option value="mp4">MP4/M4V</option><option value="webm">WebM</option><option value="hls">HLS (.m3u8)</option></select>
+              </div>
+              <label class="attest"><input type="checkbox" id="direct-rights" required> Es mi contenido o tengo autorización para reproducirlo directamente.</label>
+              <button id="direct-open" class="source-button" type="submit">Abrir video</button>
+              <p id="source-message" class="source-note" role="status"></p>
+            </form>
+          </div>
+        </section>
+  </template>
   <template id="item-tpl">
     <article class="card">
       <button class="card-open" type="button">
@@ -108,6 +129,6 @@
       <button class="fav-mark" type="button" hidden>☆</button>
     </article>
   </template>
-  <script src="app.js?v=13" defer></script>
+  <script src="app.js?v=14" defer></script>
 </body>
 </html>
