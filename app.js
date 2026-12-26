@@ -11,6 +11,7 @@ let favorites = new Set(loadFavorites()), currentItem = null, hls = null, hlsPro
 let view = 'library', searchItems = null, searchLabel = '', localUrl = null, terminalFailure = false, browseScrollY = 0;
 let favoriteVideos = loadFavoriteVideos();
 let currentYoutube = null;
+let videoFilter = 'all';
 const youtubeView = $('#youtube-view'), youtubeFrame = $('#youtube-frame');
 
 function loadFavorites() {
@@ -64,13 +65,23 @@ function favoriteItems() {
 }
 function render() {
   const isFav = view === 'favorites', isSearch = !isFav && searchItems !== null;
-  const items = isFav ? favoriteItems() : searchItems ?? media;
-  $('#library-heading').textContent = isFav ? 'Favoritos' : isSearch ? 'Resultados de búsqueda' : 'Tu biblioteca';
-  $('#library-context').textContent = isFav ? 'Videos que guardaste para ver más tarde.' : isSearch ? 'Resultados para “' + searchLabel + '”' : 'Buscá videos por título o canal, o reproducí tus propios archivos.';
+  const allItems = isFav ? favoriteItems() : searchItems ?? media;
+  const items = !isSearch || videoFilter === 'all' ? allItems : allItems.filter(item => videoFilter === 'live' ? item.live : !item.live);
+  const explore = $('#explore'), filters = $('#video-filters');
+  if (explore) {
+    explore.hidden = isFav;
+    explore.querySelectorAll('[data-topic]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.topic === (isSearch ? searchLabel : ''))));
+  }
+  if (filters) {
+    filters.hidden = !isSearch;
+    filters.querySelectorAll('[data-filter]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.filter === videoFilter)));
+  }
+  $('#library-heading').textContent = isFav ? 'Favoritos' : isSearch ? 'Resultados de búsqueda' : 'Inicio';
+  $('#library-context').textContent = isFav ? 'Videos que guardaste para ver más tarde.' : isSearch ? 'Resultados para “' + searchLabel + '”' : 'Buscá por título o canal, o elegí un tema para explorar.';
   $('#source-panel').hidden = isFav || isSearch;
   grid.replaceChildren();
   empty.hidden = items.length > 0;
-  empty.textContent = isFav ? 'Todavía no guardaste videos. Tocá la estrella de un video para agregarlo.' : isSearch ? 'No encontramos videos para esta búsqueda.' : 'No hay videos en esta vista.';
+  empty.textContent = isFav ? 'Todavía no guardaste videos. Tocá la estrella de un video para agregarlo.' : isSearch ? (videoFilter === 'all' ? 'No encontramos videos para esta búsqueda.' : 'No hay videos de este tipo en los resultados.') : 'No hay videos en esta vista.';
   count.textContent = items.length + (isFav ? ' favoritos' : isSearch ? ' resultados' : ' videos');
   items.forEach(item => {
     const card = $('#item-tpl').content.cloneNode(true);
@@ -107,7 +118,7 @@ function setView(nextView) {
   render();
 }
 $('#brand-home').addEventListener('click', () => { clearSearch(); window.scrollTo(0,0); });
-$('#tab-library').addEventListener('click', () => { setView('library'); window.scrollTo(0,0); });
+$('#tab-library').addEventListener('click', () => { clearSearch(); window.scrollTo(0,0); });
 $('#tab-favorites').addEventListener('click', () => { setView('favorites'); window.scrollTo(0,0); });
 $('#nav-local').addEventListener('click', () => { clearSearch(); $('#source-panel').scrollIntoView({block:'start',behavior:'smooth'}); });
 
@@ -162,7 +173,7 @@ function renderRelated(panel, items, currentId, open) {
 function renderYoutubeRelated() {
   if (!currentYoutube) return;
   const isFav = view === 'favorites';
-  $('#youtube-related-title').textContent = isFav ? 'También en tus favoritos' : 'Más de esta búsqueda';
+  $('#youtube-related-title').textContent = isFav ? 'También en tus favoritos' : 'Más videos de la búsqueda';
   renderRelated($('#youtube-related'),isFav ? favoriteItems().filter(x=>x.source) : searchItems || [],currentYoutube.id,openSearchVideo);
 }
 function rememberBrowsePosition() { if (!currentItem && !currentYoutube) browseScrollY = window.scrollY; }
@@ -173,6 +184,7 @@ function searchVideos(e) {
   e.preventDefault();
   const q = searchInput.value.trim();
   if (!q) return clearSearch();
+  videoFilter = 'all';
   searchController?.abort();
   const controller = new AbortController(), id = ++searchId;
   searchController = controller;
@@ -202,11 +214,28 @@ function searchVideos(e) {
     }).finally(() => { clearTimeout(timer); if (searchController === controller) searchController = null; });
 }
 function clearSearch() {
-  ++searchId; searchController?.abort(); searchController = null; searchItems = null; searchLabel = '';
+  ++searchId; searchController?.abort(); searchController = null; searchItems = null; searchLabel = ''; videoFilter = 'all';
   searchInput.value = ''; setView('library'); updateConnection(); searchInput.focus();
 }
 $('#search-form').addEventListener('submit', searchVideos);
 $('#clear-search').addEventListener('click', clearSearch);
+$('#explore')?.addEventListener('click', e => {
+  const b = e.target.closest('[data-topic]');
+  if (!b) return;
+  if (!b.dataset.topic) return clearSearch();
+  searchInput.value = b.dataset.topic;
+  searchVideos({preventDefault(){}});
+});
+$('#video-filters')?.addEventListener('click', e => {
+  const b = e.target.closest('[data-filter]');
+  if (!b || !['all','live','recorded'].includes(b.dataset.filter)) return;
+  videoFilter = b.dataset.filter;
+  render();
+});
+$('#menu-toggle')?.addEventListener('click', () => {
+  const collapsed = document.body.classList.toggle('nav-collapsed');
+  $('#menu-toggle').setAttribute('aria-expanded', String(!collapsed));
+});
 
 function mediaMessage(message, canRetry = false) { playerStatus.textContent = message; retryBtn.hidden = !canRetry; }
 function mediaFailure(message) { terminalFailure = true; playBtn.disabled = true; mediaMessage(message, true); }
