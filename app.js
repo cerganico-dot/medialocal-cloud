@@ -14,10 +14,8 @@ const title = $('#title'), desc = $('#desc'), favBtn = $('#fav-btn'), dlBtn = $(
 let favorites = new Set(loadFavorites()), currentItem = null, hls = null, hlsPromise, loadId = 0, searchId = 0, searchController;
 let view = 'library', searchItems = null, searchLabel = '', localUrl = null, terminalFailure = false, browseScrollY = 0;
 let favoriteVideos = loadFavoriteVideos();
-let currentYoutube = null;
 let videoFilter = 'all', directOnly = false;
 let searchPhase = 'idle', searchMessage = '';
-const youtubeView = $('#youtube-view'), youtubeFrame = $('#youtube-frame');
 
 function loadFavorites() {
   try { const value = JSON.parse(localStorage.getItem(FAV_KEY) || '[]'); return Array.isArray(value) ? value : []; }
@@ -45,7 +43,6 @@ function toggleFavorite(id, item) {
   if (favorites.has(id)) { favorites.delete(id); favoriteVideos.delete(id); }
   else { favorites.add(id); if (item?.source) favoriteVideos.set(id,item); }
   saveFavorites(); updateFav(); render();
-  if (currentYoutube) renderYoutubeRelated();
 }
 function favoriteState(button,id) {
   const active = !!id && favorites.has(id);
@@ -55,7 +52,6 @@ function favoriteState(button,id) {
 function updateFav() {
   favBtn.hidden = !currentItem || !currentItem.id || !(currentItem.source || media.some(x => x.id === currentItem.id));
   favoriteState(favBtn,currentItem?.id);
-  favoriteState($('#youtube-fav'),currentYoutube?.id);
 }
 function updateConnection() { headerStatus.textContent = navigator.onLine === false ? 'Sin conexión' : 'Online'; }
 window.addEventListener('online', updateConnection);
@@ -96,7 +92,7 @@ function render() {
     const button = card.querySelector('.card-open'), img = card.querySelector('.thumb'), mark = card.querySelector('.fav-mark');
     if (item.poster) { img.src = item.poster; img.addEventListener('error', () => { img.hidden=true; }, {once:true}); } else img.hidden = true;
     img.alt = '';
-    card.querySelector('.type-badge').textContent = item.directPlayback ? 'REPRODUCTOR PROPIO' : item.source ? 'YouTube integrado' : item.type.toUpperCase();
+    card.querySelector('.type-badge').textContent = item.directPlayback ? 'REPRODUCTOR PROPIO' : item.source ? 'SIN FUENTE DIRECTA' : item.type.toUpperCase();
     const duration = card.querySelector('.duration-badge');
     duration.hidden = !item.duration && !item.live;
     duration.textContent = item.live ? 'EN VIVO' : item.duration || '';
@@ -104,7 +100,7 @@ function render() {
     card.querySelector('.channel-avatar').textContent = channelInitial(item);
     card.querySelector('.card-title').textContent = item.title;
     card.querySelector('.card-meta').textContent = item.source ? item.author : 'MediaLocal · Archivo propio';
-    button.setAttribute('aria-label', item.source ? 'Ver aquí: ' + item.title : 'Reproducir: ' + item.title);
+    button.setAttribute('aria-label', item.source && !item.directPlayback ? 'Ver disponibilidad: ' + item.title : 'Reproducir: ' + item.title);
     button.addEventListener('click', () => {
       if (item.source) openSearchVideo(item);
       else openPlayer(item);
@@ -119,7 +115,6 @@ function render() {
 }
 function setView(nextView) {
   if (currentItem) closePlayer(false);
-  if (currentYoutube) closeYoutube(false);
   view = nextView;
   $('#tab-library').setAttribute('aria-selected', String(view === 'library'));
   $('#tab-favorites').setAttribute('aria-selected', String(view === 'favorites'));
@@ -141,7 +136,9 @@ function videoDuration(value) {
 function openSearchVideo(item) {
   if (item.directPlayback) {
     openPlayer({...item, src:item.directPlayback.url, type:item.directPlayback.type, desc:'Fuente directa autorizada por el titular.', downloadable:false});
-  } else if ((!directOnly || view === 'favorites') && item.sourceKind !== 'direct') openYoutube(item);
+  } else {
+    openPlayer({...item, unavailable:true, desc:'Resultado de YouTube · ' + item.author, downloadable:false});
+  }
 }
 function searchItem(v) {
   const id = v?.videoId || v?.id;
@@ -179,13 +176,7 @@ function renderRelated(panel, items, currentId, open) {
     copy.append(name,channel); button.append(thumb,copy); button.addEventListener('click',()=>open(item)); list.append(button);
   }
 }
-function renderYoutubeRelated() {
-  if (!currentYoutube) return;
-  const isFav = view === 'favorites';
-  $('#youtube-related-title').textContent = isFav ? 'También en tus favoritos' : 'Más videos de la búsqueda';
-  renderRelated($('#youtube-related'),isFav ? favoriteItems().filter(x=>x.source) : searchItems || [],currentYoutube.id,openSearchVideo);
-}
-function rememberBrowsePosition() { if (!currentItem && !currentYoutube) browseScrollY = window.scrollY; }
+function rememberBrowsePosition() { if (!currentItem) browseScrollY = window.scrollY; }
 function restoreBrowsePosition(doFocus) {
   if (doFocus) { window.scrollTo(0,browseScrollY); searchInput.focus({preventScroll:true}); }
 }
@@ -317,6 +308,13 @@ async function loadCurrent() {
   video.poster = item.poster || '';
   terminalFailure = false;
   playBtn.disabled = true;
+  if (item.unavailable) {
+    terminalFailure = true;
+    video.controls = false;
+    mediaMessage('Este video no tiene una fuente directa autorizada registrada. Reproductor de YouTube desactivado.');
+    return;
+  }
+  video.controls = true;
   mediaMessage('Cargando video…');
   if (item.type === 'hls' && !video.canPlayType('application/vnd.apple.mpegurl')) {
     try {
@@ -354,7 +352,6 @@ async function loadCurrent() {
 }
 function openPlayer(item) {
   rememberBrowsePosition();
-  if (currentYoutube) closeYoutube(false);
   destroyPlayback();
   currentItem = item;
   title.textContent = item.title;
@@ -381,7 +378,7 @@ $('#back').addEventListener('click', () => closePlayer());
 favBtn.addEventListener('click', () => { if (currentItem?.id) toggleFavorite(currentItem.id,currentItem); });
 retryBtn.addEventListener('click', loadCurrent);
 playBtn.addEventListener('click', async () => {
-  if (!currentItem) return;
+  if (!currentItem || currentItem.unavailable) return;
   const id = loadId;
   if (!video.paused) return video.pause();
   if (video.ended) video.currentTime = 0;
@@ -439,63 +436,14 @@ $('#direct-form')?.addEventListener('submit', e => {
     openPlayer({ title: 'Video directo autorizado', src, type, desc: 'Fuente directa elegida por vos. El contenido se reproduce en el navegador.' });
   } catch (err) { message.textContent = err.message; }
 });
-// Official YouTube iframe integration. The media element and direct-media resolver
-// above remain separate; never extract or proxy a YouTube media URL.
+// YouTube results are metadata only; playback uses the native video element.
 function youtubeId(raw) { return typeof raw === 'string' && /^[A-Za-z0-9_-]{11}$/.test(raw) ? raw : null; }
-function youtubeLink(id, embed = false) {
+function youtubeLink(id) {
   if (!youtubeId(id)) throw new Error('Identificador de video inválido.');
-  if (!embed) return 'https://www.youtube.com/watch?v=' + id;
-  const u = new URL('https://www.youtube-nocookie.com/embed/' + id);
-  u.search = new URLSearchParams({playsinline:'1', controls:'1', autoplay:'0', enablejsapi:'0'});
-  return u.href;
+  return 'https://www.youtube.com/watch?v=' + id;
 }
-function clearYoutubeFrame() {
-  youtubeFrame.replaceChildren();
-  youtubeFrame.hidden = true;
-}
-function mountYoutubeFrame() {
-  if (!currentYoutube) return;
-  clearYoutubeFrame();
-  const iframe = document.createElement('iframe');
-  iframe.src = youtubeLink(currentYoutube.id, true);
-  iframe.title = 'Reproductor de YouTube: ' + currentYoutube.title;
-  iframe.allow = 'encrypted-media; picture-in-picture; fullscreen';
-  iframe.allowFullscreen = true;
-  iframe.referrerPolicy = 'strict-origin-when-cross-origin';
-  youtubeFrame.append(iframe);
-  youtubeFrame.hidden = false;
-  $('#youtube-status').textContent = 'Reproductor oficial de YouTube. Puede mostrar anuncios. Reproducí únicamente contenido autorizado y sin música protegida; si no permite inserción, abrilo en YouTube.';
-}
-function openYoutube(item) {
-  const id = youtubeId(item?.id);
-  if (!id) return;
-  rememberBrowsePosition();
-  if (currentItem) closePlayer(false);
-  if (currentYoutube) closeYoutube(false);
-  currentYoutube = { ...item, id, title: String(item.title || 'Video de YouTube'), author: String(item.author || 'YouTube') };
-  $('#youtube-title').textContent = currentYoutube.title;
-  $('#youtube-description').textContent = currentYoutube.author;
-  $('#youtube-avatar').textContent = channelInitial(currentYoutube);
-  $('#youtube-duration').textContent = currentYoutube.live ? 'En vivo' : (currentYoutube.duration || '');
-  updateFav();
-  $('#youtube-source').href = youtubeLink(id);
-  libraryView.classList.add('hidden'); youtubeView.classList.remove('hidden');
-  mountYoutubeFrame(); // User selected a card; official player is ready for its own Play control. Never autoplay.
-  renderYoutubeRelated(); window.scrollTo(0,0);
-  $('#youtube-back').focus({preventScroll:true});
-}
-function closeYoutube(doFocus = true) {
-  currentYoutube = null;
-  clearYoutubeFrame();
-  $('#youtube-source').removeAttribute('href');
-  youtubeView.classList.add('hidden'); libraryView.classList.remove('hidden');
-  restoreBrowsePosition(doFocus);
-}
-$('#youtube-back').addEventListener('click', () => closeYoutube());
-$('#youtube-fav').addEventListener('click', () => { if (currentYoutube) toggleFavorite(currentYoutube.id,currentYoutube); });
 window.addEventListener('pagehide', () => {
   if (currentItem) closePlayer(false);
-  if (currentYoutube) closeYoutube(false);
 });
 render();
 warmSearch();
