@@ -1,5 +1,9 @@
 'use strict';
 const $ = (sel) => document.querySelector(sel);
+// Technical diagnostics; never displayed in the normal catalog.
+if ($('#diagnostic-source-template') && new URLSearchParams(location.search).get('diagnostics') === '1') {
+  $('#library-view').append($('#diagnostic-source-template').content.cloneNode(true));
+}
 const media = [{ id: 'demo-silencioso', title: 'Prueba de reproducción sin audio', desc: 'Patrón visual original generado para MediaLocal; no contiene audio. Se sirve desde esta misma página.', src: 'demo/medialocal-test.mp4', type: 'mp4', poster: 'demo/poster.svg', duration: '0:06', downloadable: true }, { id: 'demo-hls-silencioso', title: 'Prueba HLS sin audio', desc: 'Patrón visual propio de 6 segundos, dividido en tres segmentos. No contiene audio ni se conecta a YouTube.', src: 'demo/hls/test.m3u8', type: 'hls', poster: 'demo/poster.svg', duration: '0:06', downloadable: false }];
 const FAV_KEY = 'medialocal_favorites';
 const FAV_META_KEY = 'medialocal_favorite_videos_v1';
@@ -79,6 +83,7 @@ function render() {
   }
   $('#library-heading').textContent = isFav ? 'Favoritos' : isSearch ? 'Resultados de búsqueda' : 'Inicio';
   $('#library-context').textContent = isFav ? 'Videos que guardaste para ver más tarde.' : isSearch ? 'Resultados para “' + searchLabel + '”' : 'Buscá por título o canal, o elegí un tema para explorar.';
+  if ($('#source-panel')) $('#source-panel').hidden = isFav || isSearch;
   grid.setAttribute('aria-busy', String(isSearch && searchPhase === 'loading'));
   grid.replaceChildren();
   empty.hidden = items.length > 0;
@@ -388,6 +393,19 @@ video.addEventListener('error', () => {
   mediaFailure((errors[video.error.code] || 'Error de reproducción.') + ' Revisá la fuente y el formato.');
 });
 
+$('#local-file')?.addEventListener('change', e => {
+  const file = e.target.files?.[0];
+  if (!file) return;
+  e.target.value = '';
+  if (!(file.type.startsWith('video/') || /\.(mp4|webm|m4v|mov)$/i.test(file.name))) {
+    $('#source-message').textContent = 'Seleccioná un archivo de video compatible.';
+    return;
+  }
+  const src = URL.createObjectURL(file);
+  openPlayer({ title: file.name, filename: file.name, src, desc: 'Archivo local. No se envía a ningún servidor.', type: 'file', downloadable: true });
+  localUrl = src;
+});
+
 function directMediaUrl(raw) {
   let u;
   try { u = new URL(raw.trim()); } catch { throw new Error('Ingresá una URL HTTPS válida.'); }
@@ -399,6 +417,19 @@ function directMediaUrl(raw) {
   if (!/\.(mp4|m4v|webm|m3u8|mov)$/i.test(u.pathname)) throw new Error('La URL debe apuntar al archivo .mp4, .m4v, .webm, .mov o .m3u8, no a una página.');
   return u.href;
 }
+$('#direct-form')?.addEventListener('submit', e => {
+  e.preventDefault();
+  const message = $('#source-message');
+  if (!$('#direct-rights').checked) { message.textContent = 'Confirmá que es una fuente autorizada.'; return; }
+  try {
+    const src = directMediaUrl($('#direct-url').value);
+    const path = new URL(src).pathname;
+    const type = /\.m3u8$/i.test(path) ? 'hls' : /\.webm$/i.test(path) ? 'webm' : 'mp4';
+    if (type !== $('#direct-type').value) throw new Error('El formato elegido no coincide con el archivo.');
+    message.textContent = '';
+    openPlayer({ title: 'Video directo autorizado', src, type, desc: 'Fuente directa elegida por vos. El contenido se reproduce en el navegador.' });
+  } catch (err) { message.textContent = err.message; }
+});
 // Official YouTube iframe integration. The media element and direct-media resolver
 // above remain separate; never extract or proxy a YouTube media URL.
 function youtubeId(raw) { return typeof raw === 'string' && /^[A-Za-z0-9_-]{11}$/.test(raw) ? raw : null; }
