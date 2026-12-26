@@ -30,8 +30,8 @@
     <nav id="side-nav" class="tabs" role="tablist" aria-label="Vistas">
       <button role="tab" id="tab-library" aria-label="Inicio" aria-selected="true" type="button"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m3 10 9-7 9 7v10h-6v-6H9v6H3V10Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg><span>Inicio</span></button>
       <button role="tab" id="tab-favorites" aria-label="Favoritos" aria-selected="false" type="button"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2L12 17.3 6.4 20.2 7.5 14 3 9.6l6.2-.9L12 3Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg><span>Favoritos</span></button>
-      <button id="nav-local" aria-label="Mis videos" type="button"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2" stroke="currentColor" stroke-width="1.8"/><path d="m10 9 5 3-5 3V9Z" fill="currentColor"/></svg><span>Mis videos</span></button>
-      <div class="nav-foot">Biblioteca local y videos de YouTube integrados.</div>
+
+      <div class="nav-foot">Videos de YouTube integrados.</div>
     </nav>
     <main id="main-content">
       <section id="library-view" aria-label="Biblioteca">
@@ -57,26 +57,7 @@
           <button type="button" data-filter="recorded" aria-pressed="false">Grabados</button>
         </div>
         <div id="grid" class="grid" aria-label="Videos"></div>
-        <p id="empty" class="empty" hidden>No hay videos en esta vista.</p>
-        <section id="source-panel" class="source-panel" aria-label="Reproducción propia">
-          <div class="source-head"><div><h2>Mis videos</h2><p class="source-note">Reproducí archivos locales o una fuente directa autorizada.</p></div><div class="source-icon" aria-hidden="true">▸</div></div>
-          <div class="source-options">
-            <div class="source-option">
-              <label class="source-file" for="local-file">Abrir archivo de video <input id="local-file" type="file" accept="video/*,.mp4,.webm,.m4v,.mov"></label>
-              <p class="source-note">El archivo se reproduce en tu navegador y no se sube a ningún servidor.</p>
-            </div>
-            <form id="direct-form" class="source-option">
-              <label for="direct-url">URL HTTPS directa de un video autorizado</label>
-              <div class="source-row">
-                <input id="direct-url" type="url" placeholder="https://…/video.mp4" required autocomplete="off">
-                <select id="direct-type" aria-label="Formato"><option value="mp4">MP4/M4V</option><option value="webm">WebM</option><option value="hls">HLS (.m3u8)</option></select>
-              </div>
-              <label class="attest"><input type="checkbox" id="direct-rights" required> Es mi contenido o tengo autorización para reproducirlo directamente.</label>
-              <button id="direct-open" class="source-button" type="submit">Abrir video</button>
-              <p id="source-message" class="source-note" role="status"></p>
-            </form>
-          </div>
-        </section>
+        <p id="empty" class="empty" role="status" aria-live="polite" hidden>No hay videos en esta vista.</p>
       </section>
       <section id="player-view" class="hidden watch-view" aria-label="Reproductor">
         <button id="back" class="back" type="button">← Volver a biblioteca</button>
@@ -127,6 +108,6 @@
       <button class="fav-mark" type="button" hidden>☆</button>
     </article>
   </template>
-  <script src="app.js?v=12" defer></script>
+  <script src="app.js?v=13" defer></script>
 </body>
 </html>
