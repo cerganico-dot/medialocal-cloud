@@ -61,6 +61,8 @@ try:
             request = route.request
             if request.url.startswith(url):
                 return route.continue_()
+            if request.url == 'https://medialocal-search.onrender.com/health':
+                return route.fulfill(json={'ok':True}, headers={'Access-Control-Allow-Origin':'*'})
             if request.url.startswith('https://medialocal-search.onrender.com/api/v1/search'):
                 return route.fulfill(json=[{'videoId':'ML123456789', 'title':'Resultado simulado', 'author':'Canal de prueba', 'lengthSeconds':365}, {'videoId':'ML987654321', 'title':'Segundo resultado real de la búsqueda simulada', 'author':'Otro canal', 'lengthSeconds':125}, {'videoId':'../bad?url=x', 'title':'Inválido'}, {'videoId':'https://example.invalid', 'title':'Inválido'}], headers={'Access-Control-Allow-Origin':'*'})
             if request.url == 'https://media.example.invalid/demo.mp4':
@@ -82,6 +84,9 @@ try:
             return route.abort()
         context.route('**/*', route_all)
         page.goto(url)
+        assert page.locator('#source-panel').count() == 0 and page.locator('#nav-local').count() == 0
+        record('catalog does not display local file panel')
+        page.goto(url+'?diagnostics=1')
         assert page.locator('.card').count() == 2
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), 'mobile width overflow'
         record('mobile layout', {'width':390})
