@@ -37,7 +37,7 @@ function loadFavoriteVideos() {
 function saveFavorites() {
   try {
     localStorage.setItem(FAV_KEY, JSON.stringify([...favorites]));
-    localStorage.setItem(FAV_META_KEY, JSON.stringify([...favoriteVideos.values()].map(item => ({videoId:item.id,title:item.title,author:item.author,thumbnailUrl:item.poster,duration:item.duration,liveNow:item.live, sourceKind:item.sourceKind, directPlayback:item.directPlayback, sourcePage:item.sourcePage}))));
+    localStorage.setItem(FAV_META_KEY, JSON.stringify([...favoriteVideos.values()].map(item => ({videoId:item.id,title:item.title,author:item.author,thumbnailUrl:item.poster,duration:item.duration,liveNow:item.live, sourceKind:item.sourceKind, directPlayback:item.directPlayback}))));
   } catch {}
 }
 function toggleFavorite(id, item) {
@@ -140,7 +140,7 @@ function videoDuration(value) {
 }
 function openSearchVideo(item) {
   if (item.directPlayback) {
-    openPlayer({...item, src:item.directPlayback.url, type:item.directPlayback.type, desc:'Fuente directa autorizada · ' + item.author, downloadable:false});
+    openPlayer({...item, src:item.directPlayback.url, type:item.directPlayback.type, desc:'Fuente directa autorizada por el titular.', downloadable:false});
   } else if ((!directOnly || view === 'favorites') && item.sourceKind !== 'direct') openYoutube(item);
 }
 function searchItem(v) {
@@ -158,7 +158,7 @@ function searchItem(v) {
   const given = typeof v.duration === 'string' && /^\d{1,3}:\d{2}(:\d{2})?$/.test(v.duration) ? v.duration : '';
   return {
     id, directPlayback, title:String(v.title || 'Video de YouTube').slice(0,500), author:String(v.author || 'YouTube').slice(0,250),
-    sourcePage:standalone ? safeThumbnail(v.sourcePage) : '', sourceKind:standalone ? 'direct' : 'youtube', source:standalone ? directPlayback.url : youtubeLink(id), poster:safeThumbnail(v.videoThumbnails?.[0]?.url || v.thumbnailUrl),
+    sourceKind:standalone ? 'direct' : 'youtube', source:standalone ? directPlayback.url : youtubeLink(id), poster:safeThumbnail(v.videoThumbnails?.[0]?.url || v.thumbnailUrl),
     duration:videoDuration(v.lengthSeconds || v.durationSeconds || v.duration) || given,
     live:v.liveNow === true || v.isLive === true, type:'source'
   };
@@ -263,8 +263,7 @@ function clearSearch() {
 }
 $('#direct-mode')?.addEventListener('click', () => {
   directOnly = !directOnly;
-  if (directOnly && !searchInput.value.trim()) searchInput.value = 'Catálogo';
-  if (!directOnly && searchInput.value.trim() === 'Catálogo') { clearSearch(); return; }
+  if (!searchInput.value.trim()) searchInput.value = 'MediaLocal';
   searchVideos({preventDefault(){}});
 });
 $('#search-form').addEventListener('submit', searchVideos);
@@ -360,12 +359,6 @@ function openPlayer(item) {
   currentItem = item;
   title.textContent = item.title;
   desc.textContent = item.desc || '';
-  if (item.sourcePage) {
-    const credit = document.createElement('a');
-    credit.href = item.sourcePage; credit.target = '_blank'; credit.rel = 'noopener noreferrer';
-    credit.textContent = 'Ver publicación original ↗';
-    desc.append(' · ', credit);
-  }
   dlBtn.hidden = !item.downloadable;
   if (item.downloadable) { dlBtn.href = item.src; dlBtn.download = item.filename || 'medialocal-test.mp4'; }
   else dlBtn.removeAttribute('href');
