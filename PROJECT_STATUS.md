@@ -1,5 +1,5 @@
 # Estado coordinado — MediaLocal
-Actualizado 25/12/2026, 18:41 ART. Web PWA y prototipos nativos experimentales.
+Actualizado 26/12/2026, 20:38 ART.
 
 ## Confirmado
 - [PWA v10](https://cerganico-dot.github.io/medialocal-cloud/?v=10) búsqueda, favoritos, diseño móvil/desktop, reproductor integrado oficial al seleccionar tarjeta, listo para Play. [CI 18/18](https://github.com/cerganico-dot/medialocal-cloud/actions/runs/51817631168). YouTube conserva anuncios y restricciones.
@@ -16,3 +16,6 @@ Actualizado 25/12/2026, 18:41 ART. Web PWA y prototipos nativos experimentales.
 Leer estado y evidencia antes de duplicar implementación; sin gastos ni servicios nuevos.
 
 **Resultado de prueba Android real de la aplicación:** el navegador integrado mantiene el reproductor y anuncios de YouTube. No cumple el objetivo de reproducción propia universal. No confundir navegación web con integración de un reproductor independiente; no se aprobó otro APK ni una solución sin anuncios.
+
+## 26/12/2026 — versión web nativa sin iframe (20:38 ART)
+El chat original reportó publicar el cambio v12 (sin reproductor oficial de YouTube). Verificación de [código fuente v12](https://github.com/cerganico-dot/medialocal-cloud/blob/4c65c83ad97498123e07a15ff5f54ec85f286b0d/app.js#L314): si un resultado no tiene una fuente directa autorizada, muestra no disponible y no abre iframe. La publicación de producción fue reportada en aquel chat, no revalidada en este registro. Search debe conservar catálogo YouTube; reproducción universal de resultados en player propio, sin anuncios, sigue sin resolver. No confundir con v10 ni con APK GeckoView anterior. Pruebas FFmpeg/mpv sobre NASA silenciosa devolvieron 403; no afirmar reproducción general.
