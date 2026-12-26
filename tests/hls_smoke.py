@@ -51,6 +51,8 @@ def route_all(route):
         return route.continue_()
     if addr == 'https://medialocal-search.onrender.com/health':
         return route.fulfill(json={'ok':True},headers={'Access-Control-Allow-Origin':'*'})
+    if addr.startswith('https://medialocal-search.onrender.com/api/v1/search') and 'type=direct' in addr:
+        return route.fulfill(json=[{'id':'ml-live-demo','sourceKind':'direct','title':'Demo HLS en vivo simulada','author':'MediaLocal','liveNow':True,'directPlayback':{'url':ORIGIN+'live-test.m3u8','type':'hls'}}],headers={'Access-Control-Allow-Origin':'*'})
     if addr == CDN:
         return route.fulfill(path=str(HLS_JS), content_type='application/javascript')
     if addr.startswith(ORIGIN):
@@ -61,6 +63,10 @@ def route_all(route):
         if name == 'segment1.ts' and not failed:
             failed=True
             return route.fulfill(status=503,body='temporary failure',headers=headers)
+        if name == 'live-test.m3u8':
+            lines = (DEMO/'test.m3u8').read_text().splitlines()
+            manifest = '\n'.join(line for line in lines if not line.startswith(('#EXT-X-ENDLIST','#EXT-X-PLAYLIST-TYPE'))) + '\n'
+            return route.fulfill(body=manifest,content_type='application/vnd.apple.mpegurl',headers=headers)
         if name in ('test.m3u8','broken.m3u8'):
             return route.fulfill(path=str(DEMO/'test.m3u8'),content_type='application/vnd.apple.mpegurl',headers=headers)
         if name in ('segment0.ts','segment1.ts','segment2.ts'):
@@ -121,8 +127,19 @@ try:
         st=play(page,until=0.8)
         assert reqs[ORIGIN+'broken.m3u8']>=2
         record('unavailable HLS manifest shows retry and recovers after restoration',st)
+        page.locator('#back').click()
+        page.locator('#direct-mode').click()
+        page.get_by_role('button',name='Ver aquí: Demo HLS en vivo simulada').click()
+        page.wait_for_function("document.querySelector('#video').readyState >= 1 && !document.querySelector('#play-toggle').disabled",timeout=30000)
+        start=state(page)['time']
+        page.locator('#play-toggle').click()
+        page.wait_for_function('(t)=>document.querySelector("#video").currentTime > t+0.25',arg=start,timeout=20000)
+        st=state(page)
+        assert st['width']==160 and st['height']==90 and page.locator('#youtube-frame iframe').count()==0,st
+        record('direct search decodes original segments in simulated live HLS playlist',st)
+        page.locator('#back').click()
         assert not unexpected, unexpected
         browser.close()
-    print(json.dumps({'checks':checks,'passed':len(checks)==5,'requests':dict(reqs)},ensure_ascii=False))
+    print(json.dumps({'checks':checks,'passed':len(checks)==6,'requests':dict(reqs)},ensure_ascii=False))
 finally:
     httpd.shutdown()
