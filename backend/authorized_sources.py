@@ -13,14 +13,31 @@ VIDEO_ID = re.compile(r"^[A-Za-z0-9_-]{11}$")
 EXTENSIONS = {"mp4": "mp4", "m4v": "mp4", "mov": "mp4", "webm": "webm", "m3u8": "hls"}
 BLOCKED = ("youtube.com", "youtu.be", "googlevideo.com", "youtube-nocookie.com", "ytimg.com", "netflix.com", "nflxvideo.net", "spotify.com", "scdn.co", "disneyplus.com", "hulu.com", "primevideo.com", "tiktok.com", "instagram.com", "facebook.com", "fbcdn.net")
 
+# Official USGS video and identical silent, public-domain publisher edition:
+# https://www.youtube.com/watch?v=Mk6jAojn3VY
+# https://www.usgs.gov/media/videos/northridge-ca-earthquake-open-file-report-94-179-i
+_PUBLISHER_CATALOG = {
+    "Mk6jAojn3VY": {
+        "url": "https://usgs-ocapsv2-public-input-media.s3.us-west-2.amazonaws.com/assets/palladium/production/s3fs-public/northridge-report.mp4",
+        "title": "Northridge, CA Earthquake Open File Report 94-179-I",
+        "author": "USGS",
+        "lengthSeconds": 1320,
+        "sourcePage": "https://www.usgs.gov/media/videos/northridge-ca-earthquake-open-file-report-94-179-i",
+    }
+}
+
+def _catalog():
+    try:
+        custom = json.loads(os.getenv("MEDIALOCAL_AUTHORIZED_SOURCES", "{}"))
+    except (ValueError, TypeError):
+        custom = {}
+    return {**_PUBLISHER_CATALOG, **(custom if isinstance(custom, dict) else {})}
+
 def authorized_source(video_id, catalog=None):
     if not isinstance(video_id, str) or not VIDEO_ID.fullmatch(video_id):
         return None
     if catalog is None:
-        try:
-            catalog = json.loads(os.getenv("MEDIALOCAL_AUTHORIZED_SOURCES", "{}"))
-        except (ValueError, TypeError):
-            return None
+        catalog = _catalog()
     if not isinstance(catalog, dict):
         return None
     raw = catalog.get(video_id)
@@ -46,10 +63,7 @@ def authorized_source(video_id, catalog=None):
 # Originals hosted with the application; both are silent, and HLS is VOD.
 _DEMO_BASE = "https://cerganico-dot.github.io/medialocal-cloud/demo/"
 def direct_search(q):
-    try:
-        catalog = json.loads(os.getenv("MEDIALOCAL_AUTHORIZED_SOURCES", "{}"))
-    except (ValueError, TypeError):
-        catalog = {}
+    catalog = _catalog()
     rows = [
         {"id":"ml-demo-mp4", "title":"MediaLocal · Demo MP4 sin audio", "author":"MediaLocal", "lengthSeconds":6, "liveNow":False, "directPlayback":{"url":_DEMO_BASE+"medialocal-test.mp4","type":"mp4"}, "thumbnailUrl":_DEMO_BASE+"poster.svg"},
         {"id":"ml-demo-hls", "title":"MediaLocal · Demo HLS grabado sin audio", "author":"MediaLocal", "lengthSeconds":6, "liveNow":False, "directPlayback":{"url":_DEMO_BASE+"hls/test.m3u8","type":"hls"}, "thumbnailUrl":_DEMO_BASE+"poster.svg"}
@@ -59,6 +73,6 @@ def direct_search(q):
             playback = authorized_source(vid, catalog)
             if not playback or not isinstance(meta, dict) or not isinstance(meta.get("title"), str):
                 continue
-            rows.append({"id":vid,"title":meta["title"][:500],"author":str(meta.get("author","Fuente autorizada"))[:250], "liveNow":meta.get("live") is True,"directPlayback":playback})
+            rows.append({"id":vid,"title":meta["title"][:500],"author":str(meta.get("author","Fuente autorizada"))[:250], "liveNow":meta.get("live") is True,"lengthSeconds":meta.get("lengthSeconds"),"thumbnailUrl":"https://i.ytimg.com/vi/"+vid+"/hqdefault.jpg","directPlayback":playback})
     words=q.casefold().split()
-    return [{**row, "sourceKind":"direct"} for row in rows if all(w in (row["title"]+" "+row["author"]).casefold() for w in words)][:100]
+    return [{**row, "sourceKind":"direct"} for row in rows if all(w in (row["id"]+" "+row["title"]+" "+row["author"]).casefold() for w in words)][:100]
