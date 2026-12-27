@@ -1,0 +1,24 @@
+name: MediaLocal publisher playback qualification
+on:
+  push:
+    branches: ['lab/publisher-authorized-catalog-20261227']
+    paths: ['backend/authorized_sources.py','backend/test_publisher_playback_e2e.py','.github/workflows/publisher-playback-qualification.yml']
+permissions:
+  contents: read
+jobs:
+  qualified-playback:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install -r backend/requirements.txt playwright httpx
+      - run: playwright install --with-deps chromium
+      - run: |
+          cd backend
+          python -m unittest -v test_authorized_sources
+          python test_publisher_playback_e2e.py
