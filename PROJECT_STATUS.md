@@ -1,5 +1,5 @@
 # Estado coordinado — MediaLocal
-Actualizado 26/12/2026, 20:38 ART.
+Actualizado 27/12/2026, 18:27 ART.
 
 ## Confirmado
 - [PWA v10](https://cerganico-dot.github.io/medialocal-cloud/?v=10) búsqueda, favoritos, diseño móvil/desktop, reproductor integrado oficial al seleccionar tarjeta, listo para Play. [CI 18/18](https://github.com/cerganico-dot/medialocal-cloud/actions/runs/51817631168). YouTube conserva anuncios y restricciones.
@@ -19,3 +19,6 @@ Leer estado y evidencia antes de duplicar implementación; sin gastos ni servici
 
 ## 26/12/2026 — versión web nativa sin iframe (20:38 ART)
 El chat original reportó publicar el cambio v12 (sin reproductor oficial de YouTube). Verificación de [código fuente v12](https://github.com/cerganico-dot/medialocal-cloud/blob/4c65c83ad97498123e07a15ff5f54ec85f286b0d/app.js#L314): si un resultado no tiene una fuente directa autorizada, muestra no disponible y no abre iframe. La publicación de producción fue reportada en aquel chat, no revalidada en este registro. Search debe conservar catálogo YouTube; reproducción universal de resultados en player propio, sin anuncios, sigue sin resolver. No confundir con v10 ni con APK GeckoView anterior. Pruebas FFmpeg/mpv sobre NASA silenciosa devolvieron 403; no afirmar reproducción general.
+
+## 27/12 — nuevas fuentes directas publicadas
+Dos IDs NASA Video adicionales, PYsx8xUFOSk (Pulsar Animation, el ID que antes daba 403 desde YouTube) y CtTq4CYXp2g (Gamma Rays in Pulsars), mapeados a ediciones WebM silenciosas y públicas de NASA SVS por títulos, descripción, autor y duración (33.333/39.200 s). Prueba FFmpeg 89/180 cuadros en muestra 3s; navegador Chromium en viewport móvil 2/2 reproduce >1.1 s 720p, sin errores ni iframe, host assets.science.nasa.gov. [CI 52173770372](https://github.com/cerganico-dot/medialocal-cloud/actions/runs/52173770372), [informe](https://github.com/cerganico-dot/medialocal-cloud/blob/lab/publisher-authorized-catalog-20261227/PUBLISHER-CATALOG-EVIDENCE-20261227.md). Main commit 25ba7061d5a5573754aa2eee6146f9c6687bbd3c, producción Render confirmó ambos ID exactos HTTP200 WebM (anterior primera consulta devolvía lista vacía mientras desplegaba). Tres IDs en catálogo, no reproducción universal del catálogo YouTube; no nueva APK ni extracción de música, no servicio pago.
