@@ -17,6 +17,23 @@ BLOCKED = ("youtube.com", "youtu.be", "googlevideo.com", "youtube-nocookie.com",
 # https://www.youtube.com/watch?v=Mk6jAojn3VY
 # https://www.usgs.gov/media/videos/northridge-ca-earthquake-open-file-report-94-179-i
 _PUBLISHER_CATALOG = {
+    # Official NASA Video uploads; matched to NASA SVS publisher downloads by
+    # original title/description, credited animator, and duration. These WebM
+    # editions have no audio stream; no YouTube media URL is accessed.
+    "PYsx8xUFOSk": {
+        "url": "https://assets.science.nasa.gov/content/dam/science/cds/svs/a010000/a010300/a010361/Pulsars_1280x720_H264_30fps-webmhd.webm",
+        "title": "Pulsar Animation",
+        "author": "NASA Video",
+        "lengthSeconds": 33,
+        "sourcePage": "https://science.nasa.gov/svs/pulsars-emit-gamma-rays-from-equator/",
+    },
+    "CtTq4CYXp2g": {
+        "url": "https://assets.science.nasa.gov/content/dam/science/cds/svs/a020000/a020100/a020136/pulsar_720p-webmhd.webm",
+        "title": "Gamma Rays in Pulsars",
+        "author": "NASA Video",
+        "lengthSeconds": 39,
+        "sourcePage": "https://science.nasa.gov/svs/gamma-rays-in-pulsars/",
+    },
     "Mk6jAojn3VY": {
         "url": "https://usgs-ocapsv2-public-input-media.s3.us-west-2.amazonaws.com/assets/palladium/production/s3fs-public/northridge-report.mp4",
         "title": "Northridge, CA Earthquake Open File Report 94-179-I",
